@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/auth/register_screen.dart';
+import 'screens/customer/home_screen.dart';
+import 'screens/customer/product_detail_screen.dart';
+import 'screens/customer/cart_screen.dart';
+import 'screens/customer/checkout_screen.dart';
 
 class BrewMateApp extends StatelessWidget {
   const BrewMateApp({super.key});
@@ -14,13 +19,15 @@ class BrewMateApp extends StatelessWidget {
       initialRoute: '/login',
       routes: {
         '/login': (context) => const LoginScreen(),
-        '/home': (context) => const _PlaceholderScreen(
-          title: 'Home',
+        '/register': (context) => const RegisterScreen(),
+        '/home': (context) => const CustomerHomeScreen(),
+        '/cart': (context) => const CartScreen(),
+        '/product-detail': (context) => const ProductDetailScreen(),
+        '/checkout': (context) => const CheckoutScreen(),
+        '/payment': (context) => const CheckoutScreen(),
+        '/order-success': (context) => const _PlaceholderScreen(
+          title: 'Order Success',
           color: Colors.green,
-        ),
-        '/register': (context) => const _PlaceholderScreen(
-          title: 'Register',
-          color: Colors.blue,
         ),
       },
     );
