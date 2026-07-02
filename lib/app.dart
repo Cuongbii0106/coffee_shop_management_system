@@ -6,6 +6,7 @@ import 'screens/customer/home_screen.dart';
 import 'screens/customer/product_detail_screen.dart';
 import 'screens/customer/cart_screen.dart';
 import 'screens/customer/checkout_screen.dart';
+import 'screens/admin/admin_navigation_holder.dart';
 
 class BrewMateApp extends StatelessWidget {
   const BrewMateApp({super.key});
@@ -16,7 +17,8 @@ class BrewMateApp extends StatelessWidget {
       title: 'BrewMate',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      initialRoute: '/login',
+      // initialRoute: '/login',
+      initialRoute: '/admin',
       routes: {
         '/login': (context) => const LoginScreen(),
         '/register': (context) => const RegisterScreen(),
@@ -29,6 +31,7 @@ class BrewMateApp extends StatelessWidget {
           title: 'Order Success',
           color: Colors.green,
         ),
+        '/admin': (context) => const AdminNavigationHolder(),
       },
     );
   }
@@ -38,42 +41,27 @@ class _PlaceholderScreen extends StatelessWidget {
   final String title;
   final Color color;
 
-  const _PlaceholderScreen({
-    required this.title,
-    required this.color,
-  });
+  const _PlaceholderScreen({required this.title, required this.color});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFBF7F2),
-      appBar: AppBar(
-        title: Text(title),
-      ),
+      appBar: AppBar(title: Text(title)),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.construction,
-              size: 64,
-              color: color,
-            ),
+            Icon(Icons.construction, size: 64, color: color),
             const SizedBox(height: 16),
             Text(
               '$title Screen',
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             const Text(
               'Coming soon...',
-              style: TextStyle(
-                fontSize: 16,
-                color: Colors.grey,
-              ),
+              style: TextStyle(fontSize: 16, color: Colors.grey),
             ),
           ],
         ),
