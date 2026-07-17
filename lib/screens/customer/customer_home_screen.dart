@@ -45,28 +45,32 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       rating: 4.8,
       price: 4.50,
       badge: 'Best Seller',
-      imageUrl: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400',
+      imageUrl:
+          'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400',
     ),
     Product(
       name: 'Hazelnut Cappuccino',
       rating: 4.6,
       price: 5.20,
       badge: 'New',
-      imageUrl: 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=400',
+      imageUrl:
+          'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=400',
     ),
     Product(
       name: 'Vanilla Cold Brew',
       rating: 4.9,
       price: 5.80,
       badge: 'Popular',
-      imageUrl: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=400',
+      imageUrl:
+          'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=400',
     ),
     Product(
       name: 'Caramel Frappe',
       rating: 4.5,
       price: 6.00,
       badge: 'Popular',
-      imageUrl: 'https://images.unsplash.com/photo-1578314675249-a6910f80cc39?w=400',
+      imageUrl:
+          'https://images.unsplash.com/photo-1578314675249-a6910f80cc39?w=400',
     ),
   ];
 
@@ -93,6 +97,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       setState(() {
         _selectedNavIndex = index;
       });
+    } else if (index == 1) {
+      Navigator.pushNamed(context, '/order-history');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -123,14 +129,17 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     const SizedBox(height: 20),
                     _buildCategoryList(),
                     const SizedBox(height: 24),
-                    _buildSectionTitle('Featured Drinks', onSeeAll: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Coming soon'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }),
+                    _buildSectionTitle(
+                      'Featured Drinks',
+                      onSeeAll: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Coming soon'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                    ),
                     const SizedBox(height: 16),
                     _buildProductGrid(),
                     const SizedBox(height: 24),
@@ -162,10 +171,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     color: AppColors.textMuted,
                   ),
                 ),
-                const Text(
-                  '☀️',
-                  style: TextStyle(fontSize: 14),
-                ),
+                const Text('☀️', style: TextStyle(fontSize: 14)),
               ],
             ),
             const SizedBox(height: 4),
@@ -232,10 +238,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   errorBuilder: (context, error, stackTrace) {
                     return Container(
                       color: AppColors.muted,
-                      child: const Icon(
-                        Icons.person,
-                        color: AppColors.primary,
-                      ),
+                      child: const Icon(Icons.person, color: AppColors.primary),
                     );
                   },
                 ),
@@ -257,11 +260,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       child: Row(
         children: [
           const SizedBox(width: 20),
-          const Icon(
-            Icons.search,
-            color: AppColors.textMuted,
-            size: 24,
-          ),
+          const Icon(Icons.search, color: AppColors.textMuted, size: 24),
           const SizedBox(width: 12),
           Expanded(
             child: TextField(
@@ -290,11 +289,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(
-                Icons.tune,
-                color: AppColors.white,
-                size: 22,
-              ),
+              child: const Icon(Icons.tune, color: AppColors.white, size: 22),
             ),
           ),
           const SizedBox(width: 4),
@@ -354,10 +349,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: AppTextStyles.sectionTitle,
-        ),
+        Text(title, style: AppTextStyles.sectionTitle),
         GestureDetector(
           onTap: onSeeAll,
           child: Text(
@@ -503,11 +495,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(
-                        Icons.star,
-                        color: AppColors.accent,
-                        size: 16,
-                      ),
+                      const Icon(Icons.star, color: AppColors.accent, size: 16),
                       const SizedBox(width: 4),
                       Text(
                         product.rating.toString(),
@@ -588,11 +576,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             bottom: -20,
             child: Opacity(
               opacity: 0.15,
-              child: Icon(
-                Icons.coffee,
-                size: 180,
-                color: AppColors.white,
-              ),
+              child: Icon(Icons.coffee, size: 180, color: AppColors.white),
             ),
           ),
           Padding(
@@ -602,10 +586,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               children: [
                 Row(
                   children: [
-                    const Text(
-                      '🎉',
-                      style: TextStyle(fontSize: 20),
-                    ),
+                    const Text('🎉', style: TextStyle(fontSize: 20)),
                     const SizedBox(width: 8),
                     Text(
                       'LIMITED TIME OFFER',
@@ -676,8 +657,19 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             children: [
               _buildNavItem(0, Icons.home_outlined, Icons.home, 'Home'),
               _buildNavItem(1, Icons.coffee_outlined, Icons.coffee, 'Menu'),
-              _buildNavItem(2, Icons.shopping_cart_outlined, Icons.shopping_cart, 'Cart', showBadge: true),
-              _buildNavItem(3, Icons.receipt_long_outlined, Icons.receipt_long, 'Orders'),
+              _buildNavItem(
+                2,
+                Icons.shopping_cart_outlined,
+                Icons.shopping_cart,
+                'Cart',
+                showBadge: true,
+              ),
+              _buildNavItem(
+                3,
+                Icons.receipt_long_outlined,
+                Icons.receipt_long,
+                'Orders',
+              ),
               _buildNavItem(4, Icons.person_outline, Icons.person, 'Profile'),
             ],
           ),
@@ -686,7 +678,13 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, IconData activeIcon, String label, {bool showBadge = false}) {
+  Widget _buildNavItem(
+    int index,
+    IconData icon,
+    IconData activeIcon,
+    String label, {
+    bool showBadge = false,
+  }) {
     final isSelected = _selectedNavIndex == index;
     return GestureDetector(
       onTap: () => _onNavItemTapped(index),
@@ -746,3 +744,4 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 }
+

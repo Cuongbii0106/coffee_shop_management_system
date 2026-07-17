@@ -8,11 +8,7 @@ class BankInfo {
   final String code;
   final IconData icon;
 
-  const BankInfo({
-    required this.name,
-    required this.code,
-    required this.icon,
-  });
+  const BankInfo({required this.name, required this.code, required this.icon});
 }
 
 class OrderItem {
@@ -56,16 +52,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       code: 'techcombank',
       icon: Icons.account_balance,
     ),
-    BankInfo(
-      name: 'MB Bank',
-      code: 'mbbank',
-      icon: Icons.account_balance,
-    ),
-    BankInfo(
-      name: 'BIDV',
-      code: 'bidv',
-      icon: Icons.account_balance,
-    ),
+    BankInfo(name: 'MB Bank', code: 'mbbank', icon: Icons.account_balance),
+    BankInfo(name: 'BIDV', code: 'bidv', icon: Icons.account_balance),
   ];
 
   final List<OrderItem> _orderItems = const [
@@ -75,9 +63,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   ];
 
   String get _selectedBankName {
-    return _banks
-        .firstWhere((bank) => bank.code == _selectedBankCode)
-        .name;
+    return _banks.firstWhere((bank) => bank.code == _selectedBankCode).name;
   }
 
   String get _transferContent => 'BREW ORDER $_orderNumber';
@@ -97,15 +83,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _onEditAddress() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Edit address coming soon'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primary,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+    Navigator.pushNamed(context, '/address');
   }
 
   void _copyToClipboard(String text, String label) {
@@ -272,19 +250,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             color: AppColors.input,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(
-            icon,
-            color: AppColors.primary,
-            size: 18,
-          ),
+          child: Icon(icon, color: AppColors.primary, size: 18),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             text,
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.text,
-            ),
+            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.text),
           ),
         ),
       ],
@@ -315,30 +287,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          ..._orderItems.map((item) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.quantity > 1
-                            ? '${item.name} × ${item.quantity}'
-                            : item.name,
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.text,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '\$${(item.price * item.quantity).toStringAsFixed(2)}',
-                      style: AppTextStyles.labelMedium.copyWith(
+          ..._orderItems.map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.quantity > 1
+                          ? '${item.name} × ${item.quantity}'
+                          : item.name,
+                      style: AppTextStyles.bodyMedium.copyWith(
                         color: AppColors.text,
                       ),
                     ),
-                  ],
-                ),
-              )),
+                  ),
+                  Text(
+                    '\$${(item.price * item.quantity).toStringAsFixed(2)}',
+                    style: AppTextStyles.labelMedium.copyWith(
+                      color: AppColors.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
           const Divider(color: AppColors.muted, height: 1),
           const SizedBox(height: 12),
@@ -372,9 +346,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       children: [
         Text(
           'Payment Method',
-          style: AppTextStyles.labelLarge.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+          style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         GridView.count(
@@ -406,7 +378,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withValues(alpha: isSelected ? 0.1 : 0.04),
+              color: AppColors.primary.withValues(
+                alpha: isSelected ? 0.1 : 0.04,
+              ),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -570,11 +544,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 color: AppColors.input,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(
-                copyIcon,
-                color: AppColors.primary,
-                size: 18,
-              ),
+              child: Icon(copyIcon, color: AppColors.primary, size: 18),
             ),
           ),
       ],
@@ -591,11 +561,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.info_outline,
-            color: AppColors.textMuted,
-            size: 20,
-          ),
+          const Icon(Icons.info_outline, color: AppColors.textMuted, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -657,3 +623,4 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 }
+
