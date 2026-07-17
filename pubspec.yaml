@@ -38,6 +38,13 @@ dependencies:
   # Google Fonts for typography
   google_fonts: ^6.1.0
 
+  # SQLite Database & Session Auth
+  sqflite: ^2.3.0
+  path: ^1.9.0
+  shared_preferences: ^2.2.0
+  crypto: ^3.0.3
+  provider: ^6.0.5
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
