@@ -56,8 +56,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       if (products.isEmpty) {
         // Fallback: get products from first category
         if (categories.isNotEmpty) {
-          products =
-              await _productRepo.getProductsByCategory(categories.first.id!);
+          products = await _productRepo.getProductsByCategory(
+            categories.first.id!,
+          );
         }
       }
       if (mounted) {
@@ -88,8 +89,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       if (categoryId == null) {
         products = await _productRepo.getFeaturedProducts();
         if (products.isEmpty && _categories.isNotEmpty) {
-          products = await _productRepo
-              .getProductsByCategory(_categories.first.id!);
+          products = await _productRepo.getProductsByCategory(
+            _categories.first.id!,
+          );
         }
       } else {
         products = await _productRepo.getProductsByCategory(categoryId);
@@ -142,15 +144,23 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline,
-                  size: 48, color: AppColors.destructive),
+              const Icon(
+                Icons.error_outline,
+                size: 48,
+                color: AppColors.destructive,
+              ),
               const SizedBox(height: 16),
-              Text(_loadError!,
-                  style: AppTextStyles.bodyMedium
-                      .copyWith(color: AppColors.destructive)),
+              Text(
+                _loadError!,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.destructive,
+                ),
+              ),
               const SizedBox(height: 16),
               ElevatedButton(
-                  onPressed: _loadHomeData, child: const Text('Retry')),
+                onPressed: _loadHomeData,
+                child: const Text('Retry'),
+              ),
             ],
           ),
         ),
@@ -177,15 +187,15 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     _buildCategoryList(),
                     const SizedBox(height: 24),
                     _buildSectionTitle(
-                        _selectedCategoryId == null
-                            ? 'Featured Drinks'
-                            : _categories
-                                .firstWhere(
-                                    (c) => c.id == _selectedCategoryId)
+                      _selectedCategoryId == null
+                          ? 'Featured Drinks'
+                          : _categories
+                                .firstWhere((c) => c.id == _selectedCategoryId)
                                 .name,
-                        onSeeAll: () {
-                          Navigator.pushNamed(context, '/product-search');
-                        }),
+                      onSeeAll: () {
+                        Navigator.pushNamed(context, '/product-search');
+                      },
+                    ),
                     const SizedBox(height: 16),
                     if (_isLoading)
                       const Center(child: CircularProgressIndicator())
@@ -211,9 +221,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     return Container(
       padding: const EdgeInsets.all(32),
       child: Center(
-        child: Text('No products in this category.',
-            style: AppTextStyles.bodyMedium
-                .copyWith(color: AppColors.textMuted)),
+        child: Text(
+          'No products in this category.',
+          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
+        ),
       ),
     );
   }
@@ -231,16 +242,23 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           children: [
             Row(
               children: [
-                Text('Good Morning ',
-                    style: AppTextStyles.bodyMedium
-                        .copyWith(color: AppColors.textMuted)),
+                Text(
+                  'Good Morning ',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
                 const Text('☀️', style: TextStyle(fontSize: 14)),
               ],
             ),
             const SizedBox(height: 4),
-            Text(userName,
-                style: AppTextStyles.labelLarge.copyWith(
-                    fontWeight: FontWeight.w700, fontSize: 22)),
+            Text(
+              userName,
+              style: AppTextStyles.labelLarge.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 22,
+              ),
+            ),
           ],
         ),
         Row(
@@ -263,29 +281,45 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         ),
                       ],
                     ),
-                    child: const Icon(Icons.notifications_outlined,
-                        color: AppColors.primary, size: 24),
+                    child: const Icon(
+                      Icons.notifications_outlined,
+                      color: AppColors.primary,
+                      size: 24,
+                    ),
                   ),
-                  Builder(builder: (_) {
-                    final unread = context.watch<NotificationProvider>().unreadCount;
-                    if (unread > 0)
-                      return Positioned(
-                        right: 6,
-                        top: 6,
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: AppColors.destructive,
-                            shape: BoxShape.circle,
+                  Builder(
+                    builder: (_) {
+                      final unread = context
+                          .watch<NotificationProvider>()
+                          .unreadCount;
+                      if (unread > 0)
+                        return Positioned(
+                          right: 6,
+                          top: 6,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: AppColors.destructive,
+                              shape: BoxShape.circle,
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 18,
+                              minHeight: 18,
+                            ),
+                            child: Text(
+                              '$unread',
+                              style: const TextStyle(
+                                color: AppColors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
                           ),
-                          constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                          child: Text('$unread',
-                              style: const TextStyle(color: AppColors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                              textAlign: TextAlign.center),
-                        ),
-                      );
-                    return const SizedBox.shrink();
-                  }),
+                        );
+                      return const SizedBox.shrink();
+                    },
+                  ),
                 ],
               ),
             ),
@@ -304,8 +338,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   errorBuilder: (context, error, stackTrace) {
                     return Container(
                       color: AppColors.muted,
-                      child: const Icon(Icons.person,
-                          color: AppColors.primary),
+                      child: const Icon(Icons.person, color: AppColors.primary),
                     );
                   },
                 ),
@@ -352,14 +385,12 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             child: Container(
               width: 48,
               height: 48,
-              margin:
-                  const EdgeInsets.only(right: 8, top: 8, bottom: 8),
+              margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
               decoration: BoxDecoration(
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.tune,
-                  color: AppColors.white, size: 22),
+              child: const Icon(Icons.tune, color: AppColors.white, size: 22),
             ),
           ),
           const SizedBox(width: 4),
@@ -394,8 +425,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
-  Widget _buildCategoryChip(
-      String label, bool isSelected, VoidCallback onTap) {
+  Widget _buildCategoryChip(String label, bool isSelected, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -418,11 +448,13 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               : null,
         ),
         child: Center(
-          child: Text(label,
-              style: AppTextStyles.labelMedium.copyWith(
-                  color:
-                      isSelected ? AppColors.white : AppColors.primary,
-                  fontWeight: FontWeight.w600)),
+          child: Text(
+            label,
+            style: AppTextStyles.labelMedium.copyWith(
+              color: isSelected ? AppColors.white : AppColors.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ),
     );
@@ -430,18 +462,20 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
   // ── Section Title ───────────────────────────────────────────────────
 
-  Widget _buildSectionTitle(String title,
-      {required VoidCallback onSeeAll}) {
+  Widget _buildSectionTitle(String title, {required VoidCallback onSeeAll}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(title, style: AppTextStyles.sectionTitle),
         GestureDetector(
           onTap: onSeeAll,
-          child: Text('See All →',
-              style: AppTextStyles.labelMedium.copyWith(
-                  color: AppColors.accent,
-                  fontWeight: FontWeight.w600)),
+          child: Text(
+            'See All →',
+            style: AppTextStyles.labelMedium.copyWith(
+              color: AppColors.accent,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ],
     );
@@ -467,7 +501,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
   Widget _buildProductCard(ProductModel product) {
     final effPrice = product.effectivePrice;
-    final hasPromo = product.promotionalPrice != null &&
+    final hasPromo =
+        product.promotionalPrice != null &&
         product.promotionalPrice! < product.basePrice &&
         product.promotionalPrice! >= 0;
 
@@ -492,7 +527,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               children: [
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(20)),
+                    top: Radius.circular(20),
+                  ),
                   child: Image.network(
                     product.imagePath ?? '',
                     height: 130,
@@ -503,8 +539,11 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         height: 130,
                         width: double.infinity,
                         color: AppColors.muted,
-                        child: const Icon(Icons.coffee,
-                            size: 48, color: AppColors.textMuted),
+                        child: const Icon(
+                          Icons.coffee,
+                          size: 48,
+                          color: AppColors.textMuted,
+                        ),
                       );
                     },
                   ),
@@ -515,15 +554,20 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     left: 10,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.accent,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text('Best Seller',
-                          style: AppTextStyles.labelSmall.copyWith(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w600)),
+                      child: Text(
+                        'Best Seller',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   )
                 else if (product.isFeatured)
@@ -532,15 +576,20 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     left: 10,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.accent,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text('Featured',
-                          style: AppTextStyles.labelSmall.copyWith(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w600)),
+                      child: Text(
+                        'Featured',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
                 if (product.isOutOfStock)
@@ -549,16 +598,21 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     right: 10,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.destructive.withValues(alpha: 0.9),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Text('Out of Stock',
-                          style: AppTextStyles.labelSmall.copyWith(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 10)),
+                      child: Text(
+                        'Out of Stock',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -568,11 +622,14 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product.name,
-                      style: AppTextStyles.labelMedium.copyWith(
-                          fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    product.name,
+                    style: AppTextStyles.labelMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
@@ -610,8 +667,11 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                             color: AppColors.primary,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.add,
-                              color: AppColors.white, size: 20),
+                          child: const Icon(
+                            Icons.add,
+                            color: AppColors.white,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ),
@@ -651,8 +711,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             bottom: -20,
             child: Opacity(
               opacity: 0.15,
-              child: Icon(Icons.coffee,
-                  size: 180, color: AppColors.white),
+              child: Icon(Icons.coffee, size: 180, color: AppColors.white),
             ),
           ),
           Padding(
@@ -660,34 +719,47 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  const Text('🎉', style: TextStyle(fontSize: 20)),
-                  const SizedBox(width: 8),
-                  Text('LIMITED TIME OFFER',
+                Row(
+                  children: [
+                    const Text('🎉', style: TextStyle(fontSize: 20)),
+                    const SizedBox(width: 8),
+                    Text(
+                      'LIMITED TIME OFFER',
                       style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.accent,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1)),
-                ]),
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 12),
-                Text('Buy 2 Get 1 Free!',
-                    style: AppTextStyles.sectionTitle.copyWith(
-                        color: AppColors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 22)),
+                Text(
+                  'Buy 2 Get 1 Free!',
+                  style: AppTextStyles.sectionTitle.copyWith(
+                    color: AppColors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 22,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 6),
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text('Code: BREW2FREE',
-                      style: AppTextStyles.labelMedium.copyWith(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1)),
+                  child: Text(
+                    'Code: BREW2FREE',
+                    style: AppTextStyles.labelMedium.copyWith(
+                      color: AppColors.white,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -704,8 +776,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.card,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.08),
@@ -722,17 +793,23 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
+              _buildNavItem(0, Icons.home_outlined, Icons.home, 'Home'),
+              _buildNavItem(1, Icons.coffee_outlined, Icons.coffee, 'Menu'),
               _buildNavItem(
-                  0, Icons.home_outlined, Icons.home, 'Home'),
+                2,
+                Icons.shopping_cart_outlined,
+                Icons.shopping_cart,
+                'Cart',
+                showBadge: true,
+                badgeCount: cartBadge,
+              ),
               _buildNavItem(
-                  1, Icons.coffee_outlined, Icons.coffee, 'Menu'),
-              _buildNavItem(2, Icons.shopping_cart_outlined,
-                  Icons.shopping_cart, 'Cart',
-                  showBadge: true, badgeCount: cartBadge),
-              _buildNavItem(3, Icons.receipt_long_outlined,
-                  Icons.receipt_long, 'Orders'),
-              _buildNavItem(
-                  4, Icons.person_outline, Icons.person, 'Profile'),
+                3,
+                Icons.receipt_long_outlined,
+                Icons.receipt_long,
+                'Orders',
+              ),
+              _buildNavItem(4, Icons.person_outline, Icons.person, 'Profile'),
             ],
           ),
         ),
@@ -741,8 +818,13 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   }
 
   Widget _buildNavItem(
-      int index, IconData icon, IconData activeIcon, String label,
-      {bool showBadge = false, int badgeCount = 0}) {
+    int index,
+    IconData icon,
+    IconData activeIcon,
+    String label, {
+    bool showBadge = false,
+    int badgeCount = 0,
+  }) {
     final isSelected = _selectedNavIndex == index;
     return GestureDetector(
       onTap: () => _onNavItemTapped(index),
@@ -755,11 +837,11 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(isSelected ? activeIcon : icon,
-                    color: isSelected
-                        ? AppColors.primary
-                        : AppColors.textMuted,
-                    size: 26),
+                Icon(
+                  isSelected ? activeIcon : icon,
+                  color: isSelected ? AppColors.primary : AppColors.textMuted,
+                  size: 26,
+                ),
                 if (showBadge && badgeCount > 0)
                   Positioned(
                     right: -8,
@@ -771,26 +853,31 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         shape: BoxShape.circle,
                       ),
                       constraints: const BoxConstraints(
-                          minWidth: 18, minHeight: 18),
-                      child: Text('$badgeCount',
-                          style: const TextStyle(
-                              color: AppColors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700),
-                          textAlign: TextAlign.center),
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
+                      child: Text(
+                        '$badgeCount',
+                        style: const TextStyle(
+                          color: AppColors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 4),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected
-                        ? AppColors.primary
-                        : AppColors.textMuted)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? AppColors.primary : AppColors.textMuted,
+              ),
+            ),
           ],
         ),
       ),

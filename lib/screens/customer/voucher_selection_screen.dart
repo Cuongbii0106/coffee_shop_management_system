@@ -10,8 +10,7 @@ class VoucherSelectionScreen extends StatefulWidget {
   const VoucherSelectionScreen({super.key});
 
   @override
-  State<VoucherSelectionScreen> createState() =>
-      _VoucherSelectionScreenState();
+  State<VoucherSelectionScreen> createState() => _VoucherSelectionScreenState();
 }
 
 class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
@@ -84,8 +83,9 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
         setState(() => _selectedPromoId = promo.id.toString());
         _promoController.clear();
       } else {
-        setState(() => _promoError =
-            'Invalid, expired, or fully used promo code.');
+        setState(
+          () => _promoError = 'Invalid, expired, or fully used promo code.',
+        );
       }
     } catch (_) {
       _promoError = 'Invalid code.';
@@ -96,7 +96,8 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
   void _onApplyVoucher() {
     if (_selectedPromoId != null) {
       final promo = _allPromos.firstWhere(
-          (p) => p.id.toString() == _selectedPromoId);
+        (p) => p.id.toString() == _selectedPromoId,
+      );
       context.read<CheckoutProvider>().selectPromotion(promo);
     } else {
       context.read<CheckoutProvider>().removePromotion();
@@ -130,14 +131,20 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
               ),
               child: Center(
                 child: promo.discountType == DiscountType.fixed
-                    ? Text('${(promo.discountValue ~/ 1000)}k',
+                    ? Text(
+                        '${(promo.discountValue ~/ 1000)}k',
                         style: AppTextStyles.labelLarge.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.success))
-                    : Text('${promo.discountValue}%',
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.success,
+                        ),
+                      )
+                    : Text(
+                        '${promo.discountValue}%',
                         style: AppTextStyles.labelLarge.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.success)),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.success,
+                        ),
+                      ),
               ),
             ),
             const SizedBox(width: 14),
@@ -145,23 +152,35 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(promo.code,
-                      style: AppTextStyles.labelMedium.copyWith(
-                          fontWeight: FontWeight.w700)),
+                  Text(
+                    promo.code,
+                    style: AppTextStyles.labelMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(promo.title,
-                      style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textMuted)),
+                  Text(
+                    promo.title,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Min. ${(promo.minOrderValue ~/ 1000)}k · Exp. ${promo.endAt.substring(0, 10)}',
                     style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textMuted, fontSize: 11),
+                      color: AppColors.textMuted,
+                      fontSize: 11,
+                    ),
                   ),
                   if (promo.maxDiscount != null)
-                    Text('Max discount ${(promo.maxDiscount! ~/ 1000)}k',
-                        style: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.textMuted, fontSize: 11)),
+                    Text(
+                      'Max discount ${(promo.maxDiscount! ~/ 1000)}k',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textMuted,
+                        fontSize: 11,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -177,8 +196,11 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
                   ),
                 ),
                 child: sel
-                    ? const Icon(Icons.check,
-                        color: AppColors.primary, size: 16)
+                    ? const Icon(
+                        Icons.check,
+                        color: AppColors.primary,
+                        size: 16,
+                      )
                     : null,
               ),
           ],
@@ -209,23 +231,28 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primary
-                                .withValues(alpha: 0.08),
+                            color: AppColors.primary.withValues(alpha: 0.08),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.close,
-                          color: AppColors.text, size: 22),
+                      child: const Icon(
+                        Icons.close,
+                        color: AppColors.text,
+                        size: 22,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: Text('Vouchers',
-                        style: AppTextStyles.sectionTitle.copyWith(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold)),
+                    child: Text(
+                      'Vouchers',
+                      style: AppTextStyles.sectionTitle.copyWith(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -250,12 +277,15 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
                           hintText: 'Enter promo code',
                           hintStyle: AppTextStyles.inputHint,
                           prefixIcon: const Icon(
-                              Icons.local_offer_outlined,
-                              color: AppColors.primary,
-                              size: 22),
+                            Icons.local_offer_outlined,
+                            color: AppColors.primary,
+                            size: 22,
+                          ),
                           border: InputBorder.none,
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 16),
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
                         ),
                       ),
                     ),
@@ -269,16 +299,20 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
                         backgroundColor: AppColors.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
                       ),
                       child: _isApplying
                           ? const SizedBox(
                               width: 20,
                               height: 20,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<
-                                      Color>(AppColors.white)))
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppColors.white,
+                                ),
+                              ),
+                            )
                           : const Text('Apply'),
                     ),
                   ),
@@ -288,26 +322,31 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
             if (_promoError != null)
               Padding(
                 padding: const EdgeInsets.only(left: 24, top: 8),
-                child: Text(_promoError!,
-                    style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.destructive)),
+                child: Text(
+                  _promoError!,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.destructive,
+                  ),
+                ),
               ),
             const SizedBox(height: 16),
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _available.isEmpty
-                      ? Center(
-                          child: Text('No vouchers available.',
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                  color: AppColors.textMuted)))
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(
-                              24, 0, 24, 24),
-                          itemCount: _available.length,
-                          itemBuilder: (_, i) =>
-                              _buildCard(_available[i]),
+                  ? Center(
+                      child: Text(
+                        'No vouchers available.',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: AppColors.textMuted,
                         ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                      itemCount: _available.length,
+                      itemBuilder: (_, i) => _buildCard(_available[i]),
+                    ),
             ),
             _buildApplyButton(),
           ],
@@ -319,7 +358,11 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
   Widget _buildApplyButton() {
     return Container(
       padding: EdgeInsets.fromLTRB(
-          24, 16, 24, 16 + MediaQuery.of(context).padding.bottom),
+        24,
+        16,
+        24,
+        16 + MediaQuery.of(context).padding.bottom,
+      ),
       decoration: BoxDecoration(
         color: AppColors.card,
         boxShadow: [
@@ -340,11 +383,13 @@ class _VoucherSelectionScreenState extends State<VoucherSelectionScreen>
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18)),
+                borderRadius: BorderRadius.circular(18),
+              ),
             ),
-            child: Text('Apply Voucher',
-                style: AppTextStyles.button
-                    .copyWith(color: AppColors.white)),
+            child: Text(
+              'Apply Voucher',
+              style: AppTextStyles.button.copyWith(color: AppColors.white),
+            ),
           ),
         ),
       ),

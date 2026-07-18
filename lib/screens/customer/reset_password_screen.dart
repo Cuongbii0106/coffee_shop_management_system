@@ -59,8 +59,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       return;
     }
     if (!_hasMinLength) {
-      setState(
-          () => _errorMessage = 'Password must be at least 8 characters.');
+      setState(() => _errorMessage = 'Password must be at least 8 characters.');
       return;
     }
     if (newPass != confirmPass) {
@@ -68,8 +67,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       return;
     }
     if (_customerId == null) {
-      setState(() =>
-          _errorMessage = 'Session error. Please restart the reset flow.');
+      setState(
+        () => _errorMessage = 'Session error. Please restart the reset flow.',
+      );
       return;
     }
 
@@ -163,8 +163,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ),
                   child: Text(
                     'Back to Login',
-                    style:
-                        AppTextStyles.button.copyWith(color: AppColors.white),
+                    style: AppTextStyles.button.copyWith(
+                      color: AppColors.white,
+                    ),
                   ),
                 ),
               ),
@@ -184,8 +185,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content:
-                  Text('Invalid access. Please use the Forgot Password flow.'),
+              content: Text(
+                'Invalid access. Please use the Forgot Password flow.',
+              ),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -264,8 +266,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       children: [
         Text(
           'New Password',
-          style:
-              AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
+          style: AppTextStyles.labelMedium.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         Container(
@@ -299,8 +302,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 ),
               ),
               border: InputBorder.none,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 16,
+              ),
             ),
           ),
         ),
@@ -314,8 +319,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       children: [
         Text(
           'Confirm Password',
-          style:
-              AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
+          style: AppTextStyles.labelMedium.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         Container(
@@ -340,7 +346,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               ),
               suffixIcon: GestureDetector(
                 onTap: () => setState(
-                    () => _showConfirmPassword = !_showConfirmPassword),
+                  () => _showConfirmPassword = !_showConfirmPassword,
+                ),
                 child: Icon(
                   _showConfirmPassword
                       ? Icons.visibility_off
@@ -350,8 +357,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 ),
               ),
               border: InputBorder.none,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 16,
+              ),
             ),
           ),
         ),
@@ -364,14 +373,18 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       padding: const EdgeInsets.only(top: 12),
       child: Row(
         children: [
-          const Icon(Icons.error_outline,
-              color: AppColors.destructive, size: 18),
+          const Icon(
+            Icons.error_outline,
+            color: AppColors.destructive,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _errorMessage!,
-              style: AppTextStyles.bodySmall
-                  .copyWith(color: AppColors.destructive),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.destructive,
+              ),
             ),
           ),
         ],
@@ -403,8 +416,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
                 ),
               )
-            : Text('Reset Password',
-                style: AppTextStyles.button.copyWith(color: AppColors.white)),
+            : Text(
+                'Reset Password',
+                style: AppTextStyles.button.copyWith(color: AppColors.white),
+              ),
       ),
     );
   }

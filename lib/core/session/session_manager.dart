@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SessionManager {
   SessionManager._();
 
-  static const _keyAccountType = 'session_account_type'; // 'customer' | 'employee'
+  static const _keyAccountType =
+      'session_account_type'; // 'customer' | 'employee'
   static const _keyUserId = 'session_user_id';
   static const _keyRole = 'session_role';
   static const _keyLoggedIn = 'session_logged_in';

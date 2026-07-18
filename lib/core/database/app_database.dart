@@ -14,7 +14,7 @@ class AppDatabase {
   static Database? _database;
 
   /// The current schema version. Increment when changing tables.
-  static const int _version = 5;
+  static const int _version = 7;
 
   // ── Initialization ─────────────────────────────────────────────────────
 
@@ -54,6 +54,9 @@ class AppDatabase {
     for (final idx in DatabaseTables.menuIndexes) {
       await db.execute(idx);
     }
+    for (final idx in DatabaseTables.campaignIndexes) {
+      await db.execute(idx);
+    }
     await DatabaseSeeder.seed(db);
     // Ensure all products have at least one size
     await db.rawInsert('''
@@ -63,21 +66,51 @@ class AppDatabase {
   }
 
   Future<void> _createIndexes(Database db) async {
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_products_category_status ON products(category_id, availability_status)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_orders_customer_created ON orders(customer_id, created_at)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_orders_customer_status ON orders(customer_id, order_status)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_cart_items_cart_key ON cart_items(cart_id, customization_key)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_feedbacks_product ON feedbacks(product_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_recent_searches_customer ON recent_searches(customer_id, searched_at)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_notifications_customer_created ON notifications(customer_id, created_at)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_notifications_customer_read ON notifications(customer_id, is_read)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_notifications_order ON notifications(order_id)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_employees_email ON employees(email)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_employees_phone ON employees(phone)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_employees_code ON employees(employee_code)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_employees_role_status ON employees(role_id, status)');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_products_category_status ON products(category_id, availability_status)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_orders_customer_created ON orders(customer_id, created_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_orders_customer_status ON orders(customer_id, order_status)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_cart_items_cart_key ON cart_items(cart_id, customization_key)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_feedbacks_product ON feedbacks(product_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_recent_searches_customer ON recent_searches(customer_id, searched_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_notifications_customer_created ON notifications(customer_id, created_at)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_notifications_customer_read ON notifications(customer_id, is_read)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_notifications_order ON notifications(order_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_employees_email ON employees(email)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_employees_phone ON employees(phone)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_employees_code ON employees(employee_code)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_employees_role_status ON employees(role_id, status)',
+    );
   }
 
   /// Handle future schema migrations.
@@ -96,10 +129,18 @@ class AppDatabase {
       await db.execute(DatabaseTables.alterOrdersAddProcessedBy);
       await db.execute(DatabaseTables.alterOrdersAddUpdatedAt);
       await db.execute(DatabaseTables.createOrderStatusHistory);
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_orders_processed_by ON orders(processed_by_employee_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(order_status, created_at)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_order_status_history_order ON order_status_history(order_id, created_at)');
-      await db.execute('CREATE INDEX IF NOT EXISTS idx_order_status_history_employee ON order_status_history(employee_id, created_at)');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_processed_by ON orders(processed_by_employee_id)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(order_status, created_at)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_order_status_history_order ON order_status_history(order_id, created_at)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_order_status_history_employee ON order_status_history(employee_id, created_at)',
+      );
     }
     if (oldVersion < 5) {
       await db.execute(DatabaseTables.createAuditLogs);
@@ -113,6 +154,16 @@ class AppDatabase {
         WHERE NOT EXISTS (SELECT 1 FROM product_sizes ps WHERE ps.product_id = p.id)
       ''');
     }
+    if (oldVersion < 6) {
+      await db.execute(DatabaseTables.createSystemSettings);
+      await DatabaseSeeder.seedSystemSettings(db);
+    }
+    if (oldVersion < 7) {
+      await db.execute(DatabaseTables.createCampaigns);
+      await db.execute(DatabaseTables.createCampaignRecipients);
+      for (final idx in DatabaseTables.campaignIndexes) {
+        await db.execute(idx);
+      }
+    }
   }
-
 }

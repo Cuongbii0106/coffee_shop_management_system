@@ -19,7 +19,8 @@ class CartService {
     String? note,
   }) {
     final sorted = List<int>.from(toppingIds)..sort();
-    final raw = '$productId|$sizeName|$sugarLevel|$iceLevel|${sorted.join(',')}|${note?.trim() ?? ''}';
+    final raw =
+        '$productId|$sizeName|$sugarLevel|$iceLevel|${sorted.join(',')}|${note?.trim() ?? ''}';
     return sha256.convert(utf8.encode(raw)).toString();
   }
 
@@ -45,15 +46,21 @@ class CartService {
 
     await db.transaction((txn) async {
       // 1. Verify customer exists and is active
-      final custRows = await txn.query('customers',
-          where: 'id = ? AND status = ?',
-          whereArgs: [customerId, CustomerStatus.active],
-          limit: 1);
+      final custRows = await txn.query(
+        'customers',
+        where: 'id = ? AND status = ?',
+        whereArgs: [customerId, CustomerStatus.active],
+        limit: 1,
+      );
       if (custRows.isEmpty) throw Exception('Account not available.');
 
       // 2. Get or create cart
-      var cartRows = await txn.query('carts',
-          where: 'customer_id = ?', whereArgs: [customerId], limit: 1);
+      var cartRows = await txn.query(
+        'carts',
+        where: 'customer_id = ?',
+        whereArgs: [customerId],
+        limit: 1,
+      );
       int cartId;
       if (cartRows.isEmpty) {
         cartId = await txn.insert('carts', {
@@ -66,22 +73,27 @@ class CartService {
       }
 
       // 3. Verify product is in_stock with visible category
-      final pRows = await txn.rawQuery('''
+      final pRows = await txn.rawQuery(
+        '''
         SELECT p.* FROM products p
         JOIN categories c ON p.category_id = c.id
         WHERE p.id = ? AND p.availability_status = 'in_stock' AND c.status = 'visible'
         LIMIT 1
-      ''', [productId]);
+      ''',
+        [productId],
+      );
       if (pRows.isEmpty) throw Exception('Product is not available.');
 
       final product = pRows.first;
       final effectivePrice = _effectivePriceFromRow(product);
 
       // 4. Verify size belongs to product
-      final sRows = await txn.query('product_sizes',
-          where: 'id = ? AND product_id = ?',
-          whereArgs: [sizeId, productId],
-          limit: 1);
+      final sRows = await txn.query(
+        'product_sizes',
+        where: 'id = ? AND product_id = ?',
+        whereArgs: [sizeId, productId],
+        limit: 1,
+      );
       if (sRows.isEmpty) throw Exception('Selected size is not available.');
       final sizeName = sRows.first['name'] as String;
       final sizeExtraPrice = (sRows.first['extra_price'] as int?) ?? 0;
@@ -90,12 +102,15 @@ class CartService {
       final sortedToppings = List<int>.from(toppingIds)..sort();
       final List<Map<String, dynamic>> toppingSnapshots = [];
       for (final tid in sortedToppings) {
-        final tRows = await txn.rawQuery('''
+        final tRows = await txn.rawQuery(
+          '''
           SELECT t.* FROM toppings t
           JOIN product_toppings pt ON t.id = pt.topping_id
           WHERE pt.product_id = ? AND t.id = ? AND t.is_available = 1
           LIMIT 1
-        ''', [productId, tid]);
+        ''',
+          [productId, tid],
+        );
         if (tRows.isEmpty) {
           throw Exception('Selected topping is not available.');
         }
@@ -113,18 +128,24 @@ class CartService {
       );
 
       // 7. Find existing item with same cart + key
-      final existingRows = await txn.query('cart_items',
-          where: 'cart_id = ? AND customization_key = ?',
-          whereArgs: [cartId, key],
-          limit: 1);
+      final existingRows = await txn.query(
+        'cart_items',
+        where: 'cart_id = ? AND customization_key = ?',
+        whereArgs: [cartId, key],
+        limit: 1,
+      );
 
       if (existingRows.isNotEmpty) {
         // Increase quantity
         final existing = existingRows.first;
         final newQty = (existing['quantity'] as int) + quantity;
         if (newQty > 99) throw Exception('Maximum quantity is 99 per item.');
-        await txn.update('cart_items', {'quantity': newQty},
-            where: 'id = ?', whereArgs: [existing['id']]);
+        await txn.update(
+          'cart_items',
+          {'quantity': newQty},
+          where: 'id = ?',
+          whereArgs: [existing['id']],
+        );
       } else {
         // Insert new item
         final itemId = await txn.insert('cart_items', {
@@ -152,8 +173,12 @@ class CartService {
       }
 
       // 8. Update cart timestamp
-      await txn.update('carts', {'updated_at': now},
-          where: 'id = ?', whereArgs: [cartId]);
+      await txn.update(
+        'carts',
+        {'updated_at': now},
+        where: 'id = ?',
+        whereArgs: [cartId],
+      );
     });
   }
 

@@ -51,8 +51,11 @@ class AuthRepository {
       });
 
       // 3. Return the created customer
-      final rows = await txn.query('customers',
-          where: 'id = ?', whereArgs: [customerId]);
+      final rows = await txn.query(
+        'customers',
+        where: 'id = ?',
+        whereArgs: [customerId],
+      );
       return CustomerModel.fromMap(rows.first);
     });
   }
@@ -89,8 +92,12 @@ class AuthRepository {
   /// Find customer by ID.
   Future<CustomerModel?> findById(int id) async {
     final db = await _db.db;
-    final rows = await db.query('customers',
-        where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = await db.query(
+      'customers',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return CustomerModel.fromMap(rows.first);
   }
@@ -99,19 +106,21 @@ class AuthRepository {
 
   Future<bool> emailExists(String email) async {
     final db = await _db.db;
-    final count = Sqflite.firstIntValue(await db.rawQuery(
-      'SELECT COUNT(*) FROM customers WHERE email = ?',
-      [email.toLowerCase().trim()],
-    ));
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM customers WHERE email = ?', [
+        email.toLowerCase().trim(),
+      ]),
+    );
     return (count ?? 0) > 0;
   }
 
   Future<bool> phoneExists(String phone) async {
     final db = await _db.db;
-    final count = Sqflite.firstIntValue(await db.rawQuery(
-      'SELECT COUNT(*) FROM customers WHERE phone = ?',
-      [phone.trim()],
-    ));
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM customers WHERE phone = ?', [
+        phone.trim(),
+      ]),
+    );
     return (count ?? 0) > 0;
   }
 
@@ -151,10 +160,7 @@ class AuthRepository {
     final now = DateTime.now().toUtc().toIso8601String();
     await db.update(
       'customers',
-      {
-        'failed_login_attempts': 0,
-        'updated_at': now,
-      },
+      {'failed_login_attempts': 0, 'updated_at': now},
       where: 'id = ?',
       whereArgs: [customerId],
     );
@@ -259,10 +265,7 @@ class AuthRepository {
     // Mark as verified
     await db.update(
       'otp_requests',
-      {
-        'verified_at': now.toIso8601String(),
-        'attempts': otp.attempts + 1,
-      },
+      {'verified_at': now.toIso8601String(), 'attempts': otp.attempts + 1},
       where: 'id = ?',
       whereArgs: [otp.id],
     );
@@ -283,11 +286,7 @@ class AuthRepository {
 
     await db.update(
       'customers',
-      {
-        'password_hash': hash,
-        'password_salt': salt,
-        'updated_at': now,
-      },
+      {'password_hash': hash, 'password_salt': salt, 'updated_at': now},
       where: 'id = ?',
       whereArgs: [customerId],
     );

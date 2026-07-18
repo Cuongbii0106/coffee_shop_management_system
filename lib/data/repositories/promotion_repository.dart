@@ -8,24 +8,35 @@ class PromotionRepository {
   Future<List<PromotionModel>> getAvailablePromotions() async {
     final db = await _db.db;
     final now = DateTime.now().toUtc().toIso8601String();
-    final rows = await db.query('promotions',
-        where: 'status = ? AND start_at <= ? AND end_at >= ?',
-        whereArgs: ['active', now, now],
-        orderBy: 'discount_value DESC');
+    final rows = await db.query(
+      'promotions',
+      where: 'status = ? AND start_at <= ? AND end_at >= ?',
+      whereArgs: ['active', now, now],
+      orderBy: 'discount_value DESC',
+    );
     return rows.map((r) => PromotionModel.fromMap(r)).toList();
   }
 
   Future<PromotionModel?> findById(int id) async {
     final db = await _db.db;
-    final rows = await db.query('promotions', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = await db.query(
+      'promotions',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return PromotionModel.fromMap(rows.first);
   }
 
   Future<PromotionModel?> findByCode(String code) async {
     final db = await _db.db;
-    final rows = await db.query('promotions',
-        where: 'UPPER(code) = ?', whereArgs: [code.trim().toUpperCase()], limit: 1);
+    final rows = await db.query(
+      'promotions',
+      where: 'UPPER(code) = ?',
+      whereArgs: [code.trim().toUpperCase()],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return PromotionModel.fromMap(rows.first);
   }

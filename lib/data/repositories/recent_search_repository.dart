@@ -4,8 +4,10 @@ import '../../core/database/app_database.dart';
 class RecentSearchRepository {
   final AppDatabase _db = AppDatabase.instance;
 
-  Future<List<Map<String, dynamic>>> getRecentSearches(int customerId,
-      {int limit = 10}) async {
+  Future<List<Map<String, dynamic>>> getRecentSearches(
+    int customerId, {
+    int limit = 10,
+  }) async {
     final db = await _db.db;
     return await db.query(
       'recent_searches',
@@ -47,8 +49,7 @@ class RecentSearchRepository {
       if (all.length > 10) {
         final idsToDelete = all.skip(10).map((r) => r['id'] as int).toList();
         for (final id in idsToDelete) {
-          await txn.delete('recent_searches',
-              where: 'id = ?', whereArgs: [id]);
+          await txn.delete('recent_searches', where: 'id = ?', whereArgs: [id]);
         }
       }
     });

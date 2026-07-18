@@ -5,7 +5,7 @@ import 'employee_model.dart';
 class AuthenticatedAccount {
   final int id;
   final String accountType; // 'customer' | 'employee'
-  final String role;        // 'customer' | 'staff' | 'manager' | 'admin'
+  final String role; // 'customer' | 'staff' | 'manager' | 'admin'
   final String displayName;
   final String email;
   final String status;
@@ -27,16 +27,23 @@ class AuthenticatedAccount {
 
   factory AuthenticatedAccount.fromCustomer(CustomerModel c) {
     return AuthenticatedAccount(
-      id: c.id!, accountType: 'customer', role: 'customer',
-      displayName: c.fullName, email: c.email, status: c.status,
+      id: c.id!,
+      accountType: 'customer',
+      role: 'customer',
+      displayName: c.fullName,
+      email: c.email,
+      status: c.status,
     );
   }
 
   factory AuthenticatedAccount.fromEmployee(EmployeeModel e) {
     return AuthenticatedAccount(
-      id: e.id!, accountType: 'employee',
-      role: e.roleName ?? 'staff', displayName: e.fullName,
-      email: e.email, status: e.status,
+      id: e.id!,
+      accountType: 'employee',
+      role: e.roleName ?? 'staff',
+      displayName: e.fullName,
+      email: e.email,
+      status: e.status,
     );
   }
 }

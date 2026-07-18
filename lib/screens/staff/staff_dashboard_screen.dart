@@ -29,8 +29,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     final auth = context.watch<AuthProvider>();
 
     if (p.isLoading && p.recentOrders.isEmpty) {
-      return Scaffold(backgroundColor: AppColors.background,
-          body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
 
     final c = p.counts;
@@ -41,8 +43,13 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Staff Portal',
-            style: AppTextStyles.sectionTitle.copyWith(fontSize: 20, fontWeight: FontWeight.bold)),
+        title: Text(
+          'Staff Portal',
+          style: AppTextStyles.sectionTitle.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -55,34 +62,67 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(20),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Good Morning, ${auth.displayName}!',
-                style: AppTextStyles.sectionTitle.copyWith(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 24),
-            GridView.count(
-              crossAxisCount: 2, shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 16, crossAxisSpacing: 16,
-              childAspectRatio: 1.1,
-              children: [
-                _stat('Pending', '$pending', Icons.access_time, Colors.orange,
-                    onTap: () => _navigateOrders('pending_confirmation')),
-                _stat('Preparing', '$preparing', Icons.coffee_outlined, AppColors.primary,
-                    onTap: () => _navigateOrders('preparing')),
-                _stat('Delivering', '$delivering', Icons.local_shipping, const Color(0xFF8B5CF6),
-                    onTap: () => _navigateOrders('delivering')),
-                _stat('Completed', '${p.todayCompleted}', Icons.check_circle, Colors.green,
-                    subtitle: 'Today · ${(p.todayRevenue ~/ 1000)}k'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Good Morning, ${auth.displayName}!',
+                style: AppTextStyles.sectionTitle.copyWith(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 24),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 16,
+                childAspectRatio: 1.1,
+                children: [
+                  _stat(
+                    'Pending',
+                    '$pending',
+                    Icons.access_time,
+                    Colors.orange,
+                    onTap: () => _navigateOrders('pending_confirmation'),
+                  ),
+                  _stat(
+                    'Preparing',
+                    '$preparing',
+                    Icons.coffee_outlined,
+                    AppColors.primary,
+                    onTap: () => _navigateOrders('preparing'),
+                  ),
+                  _stat(
+                    'Delivering',
+                    '$delivering',
+                    Icons.local_shipping,
+                    const Color(0xFF8B5CF6),
+                    onTap: () => _navigateOrders('delivering'),
+                  ),
+                  _stat(
+                    'Completed',
+                    '${p.todayCompleted}',
+                    Icons.check_circle,
+                    Colors.green,
+                    subtitle: 'Today · ${(p.todayRevenue ~/ 1000)}k',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 32),
+              if (p.recentOrders.isNotEmpty) ...[
+                Text(
+                  'Recent Orders',
+                  style: AppTextStyles.sectionTitle.copyWith(fontSize: 18),
+                ),
+                const SizedBox(height: 16),
+                ...p.recentOrders.map((o) => _orderTile(o)),
               ],
-            ),
-            const SizedBox(height: 32),
-            if (p.recentOrders.isNotEmpty) ...[
-              Text('Recent Orders', style: AppTextStyles.sectionTitle.copyWith(fontSize: 18)),
-              const SizedBox(height: 16),
-              ...p.recentOrders.map((o) => _orderTile(o)),
+              const SizedBox(height: 40),
             ],
-            const SizedBox(height: 40),
-          ]),
+          ),
         ),
       ),
     );
@@ -92,22 +132,63 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     Navigator.pushNamed(context, '/staff/orders', arguments: status);
   }
 
-  Widget _stat(String label, String value, IconData icon, Color color, {String? subtitle, VoidCallback? onTap}) {
+  Widget _stat(
+    String label,
+    String value,
+    IconData icon,
+    Color color, {
+    String? subtitle,
+    VoidCallback? onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(20),
-            boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.05), blurRadius: 10)]),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
-              child: Icon(icon, color: color, size: 20)),
-          const Spacer(),
-          Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.text)),
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-          if (subtitle != null) Text(subtitle, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.green)),
-        ]),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.05),
+              blurRadius: 10,
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const Spacer(),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: AppColors.text,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            if (subtitle != null)
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.green,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -115,23 +196,65 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   Widget _orderTile(Map<String, dynamic> o) {
     final sc = _statusColor(o['order_status'] as String? ?? '');
     return GestureDetector(
-      onTap: () => Navigator.pushNamed(context, '/staff/order-detail', arguments: o['id'] as int),
+      onTap: () => Navigator.pushNamed(
+        context,
+        '/staff/order-detail',
+        arguments: o['id'] as int,
+      ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(24)),
-        child: Row(children: [
-          Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: AppColors.input, shape: BoxShape.circle),
-              child: const Icon(Icons.coffee, color: AppColors.textMuted)),
-          const SizedBox(width: 16),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(o['order_code'] as String, style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700)),
-            Text('${o['customer_name']}', style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
-          ])),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: sc.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-              child: Text(_statusLabel(o['order_status'] as String? ?? ''), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: sc))),
-        ]),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.input,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.coffee, color: AppColors.textMuted),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    o['order_code'] as String,
+                    style: AppTextStyles.labelLarge.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '${o['customer_name']}',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: sc.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _statusLabel(o['order_status'] as String? ?? ''),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: sc,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -147,6 +270,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }
 
   String _statusLabel(String s) {
-    return s.replaceAll('_', ' ').split(' ').map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
+    return s
+        .replaceAll('_', ' ')
+        .split(' ')
+        .map((w) => w[0].toUpperCase() + w.substring(1))
+        .join(' ');
   }
 }

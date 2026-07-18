@@ -25,19 +25,29 @@ class StaffOrderService {
     final db = await _db.db;
     return await db.transaction((txn) async {
       // Determine next status
-      final orderRows = await txn.query('orders', where: 'id = ?', whereArgs: [orderId], limit: 1);
+      final orderRows = await txn.query(
+        'orders',
+        where: 'id = ?',
+        whereArgs: [orderId],
+        limit: 1,
+      );
       if (orderRows.isEmpty) throw Exception('Order not found.');
       final currentStatus = orderRows.first['order_status'] as String;
       final nextStatus = _staffRepo.getNextStatus(currentStatus);
-      if (nextStatus == null) throw Exception('Cannot update status from $currentStatus.');
+      if (nextStatus == null)
+        throw Exception('Cannot update status from $currentStatus.');
 
       // Update
       final ok = await _staffRepo.updateStatus(
-        orderId: orderId, nextStatus: nextStatus,
-        employeeId: employeeId, txn: txn,
+        orderId: orderId,
+        nextStatus: nextStatus,
+        employeeId: employeeId,
+        txn: txn,
       );
       if (!ok) {
-        throw Exception('Status update failed. The order may have already changed.');
+        throw Exception(
+          'Status update failed. The order may have already changed.',
+        );
       }
 
       // Insert notification
@@ -61,23 +71,35 @@ class StaffOrderService {
 
   String _notificationTitle(String status) {
     switch (status) {
-      case 'confirmed': return 'Order Confirmed';
-      case 'preparing': return 'Preparing Your Order';
-      case 'ready': return 'Order Ready';
-      case 'delivering': return 'Order On The Way';
-      case 'completed': return 'Order Completed';
-      default: return 'Order Updated';
+      case 'confirmed':
+        return 'Order Confirmed';
+      case 'preparing':
+        return 'Preparing Your Order';
+      case 'ready':
+        return 'Order Ready';
+      case 'delivering':
+        return 'Order On The Way';
+      case 'completed':
+        return 'Order Completed';
+      default:
+        return 'Order Updated';
     }
   }
 
   String _notificationMessage(String status, String orderCode) {
     switch (status) {
-      case 'confirmed': return 'Your order $orderCode has been confirmed.';
-      case 'preparing': return 'Your order $orderCode is being prepared.';
-      case 'ready': return 'Your order $orderCode is ready.';
-      case 'delivering': return 'Your order $orderCode is being delivered.';
-      case 'completed': return 'Your order $orderCode has been completed. You can now leave a review.';
-      default: return 'Your order $orderCode status has been updated to $status.';
+      case 'confirmed':
+        return 'Your order $orderCode has been confirmed.';
+      case 'preparing':
+        return 'Your order $orderCode is being prepared.';
+      case 'ready':
+        return 'Your order $orderCode is ready.';
+      case 'delivering':
+        return 'Your order $orderCode is being delivered.';
+      case 'completed':
+        return 'Your order $orderCode has been completed. You can now leave a review.';
+      default:
+        return 'Your order $orderCode status has been updated to $status.';
     }
   }
 }

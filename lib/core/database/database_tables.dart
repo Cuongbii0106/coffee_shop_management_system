@@ -418,6 +418,71 @@ class DatabaseTables {
     'CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity_type, entity_id)',
   ];
 
+  // ── 24. system_settings ────────────────────────────────────────────────
+
+  static const String createSystemSettings = '''
+    CREATE TABLE system_settings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      setting_key TEXT NOT NULL UNIQUE,
+      setting_value TEXT NOT NULL,
+      value_type TEXT NOT NULL CHECK(value_type IN ('integer','boolean','text','decimal')),
+      description TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      updated_by_employee_id INTEGER,
+      FOREIGN KEY (updated_by_employee_id) REFERENCES employees(id) ON DELETE SET NULL
+    )
+  ''';
+
+  // ── 25. campaigns ──────────────────────────────────────────────────────
+
+  static const String createCampaigns = '''
+    CREATE TABLE campaigns (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      channel TEXT NOT NULL CHECK(channel IN ('in_app','email','sms')),
+      audience TEXT NOT NULL CHECK(audience IN ('all_customers','active_customers')),
+      status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','scheduled','sent','cancelled')),
+      scheduled_at TEXT,
+      sent_at TEXT,
+      cancelled_at TEXT,
+      created_by_employee_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (created_by_employee_id) REFERENCES employees(id) ON DELETE RESTRICT
+    )
+  ''';
+
+  // ── 26. campaign_recipients ────────────────────────────────────────────
+
+  static const String createCampaignRecipients = '''
+    CREATE TABLE campaign_recipients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      campaign_id INTEGER NOT NULL,
+      customer_id INTEGER NOT NULL,
+      notification_id INTEGER,
+      delivery_status TEXT NOT NULL DEFAULT 'pending' CHECK(delivery_status IN ('pending','delivered','failed','skipped')),
+      delivered_at TEXT,
+      error_message TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
+      FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+      FOREIGN KEY (notification_id) REFERENCES notifications(id) ON DELETE SET NULL,
+      UNIQUE(campaign_id, customer_id)
+    )
+  ''';
+
+  // ── Campaign indexes ───────────────────────────────────────────────────
+
+  static const List<String> campaignIndexes = [
+    'CREATE INDEX IF NOT EXISTS idx_campaigns_status_scheduled ON campaigns(status, scheduled_at)',
+    'CREATE INDEX IF NOT EXISTS idx_campaigns_creator ON campaigns(created_by_employee_id, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_campaign_recipients_campaign ON campaign_recipients(campaign_id, delivery_status)',
+    'CREATE INDEX IF NOT EXISTS idx_campaign_recipients_customer ON campaign_recipients(customer_id)',
+  ];
+
   // ── All tables in creation order ───────────────────────────────────────
 
   static const List<String> allTables = [
@@ -444,5 +509,8 @@ class DatabaseTables {
     createNotifications,
     createOrderStatusHistory,
     createAuditLogs,
+    createSystemSettings,
+    createCampaigns,
+    createCampaignRecipients,
   ];
 }

@@ -45,10 +45,12 @@ class AddressRepository {
 
   Future<bool> belongsToCustomer(int addressId, int customerId) async {
     final db = await _db.db;
-    final count = Sqflite.firstIntValue(await db.rawQuery(
-      'SELECT COUNT(*) FROM customer_addresses WHERE id = ? AND customer_id = ?',
-      [addressId, customerId],
-    ));
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery(
+        'SELECT COUNT(*) FROM customer_addresses WHERE id = ? AND customer_id = ?',
+        [addressId, customerId],
+      ),
+    );
     return (count ?? 0) > 0;
   }
 
@@ -60,10 +62,12 @@ class AddressRepository {
 
     return await db.transaction((txn) async {
       // If this is the first address, make it default automatically
-      final count = Sqflite.firstIntValue(await txn.rawQuery(
-        'SELECT COUNT(*) FROM customer_addresses WHERE customer_id = ?',
-        [address.customerId],
-      ));
+      final count = Sqflite.firstIntValue(
+        await txn.rawQuery(
+          'SELECT COUNT(*) FROM customer_addresses WHERE customer_id = ?',
+          [address.customerId],
+        ),
+      );
       final shouldBeDefault = (count ?? 0) == 0;
 
       final id = await txn.insert('customer_addresses', {
@@ -71,17 +75,19 @@ class AddressRepository {
         'recipient_name': address.recipientName.trim(),
         'phone': address.phone.trim(),
         'address_line': address.addressLine.trim(),
-        'delivery_note':
-            address.deliveryNote?.trim().isEmpty == true
-                ? null
-                : address.deliveryNote?.trim(),
+        'delivery_note': address.deliveryNote?.trim().isEmpty == true
+            ? null
+            : address.deliveryNote?.trim(),
         'is_default': shouldBeDefault ? 1 : 0,
         'created_at': now,
         'updated_at': now,
       });
 
-      final rows = await txn.query('customer_addresses',
-          where: 'id = ?', whereArgs: [id]);
+      final rows = await txn.query(
+        'customer_addresses',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
       return CustomerAddressModel.fromMap(rows.first);
     });
   }
@@ -97,10 +103,9 @@ class AddressRepository {
         'recipient_name': address.recipientName.trim(),
         'phone': address.phone.trim(),
         'address_line': address.addressLine.trim(),
-        'delivery_note':
-            address.deliveryNote?.trim().isEmpty == true
-                ? null
-                : address.deliveryNote?.trim(),
+        'delivery_note': address.deliveryNote?.trim().isEmpty == true
+            ? null
+            : address.deliveryNote?.trim(),
         'updated_at': now,
       },
       where: 'id = ? AND customer_id = ?',

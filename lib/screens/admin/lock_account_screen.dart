@@ -1,165 +1,302 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../providers/admin_customer_provider.dart';
+import '../../providers/auth_provider.dart';
 
-class LockAccountScreen extends StatelessWidget {
+class LockAccountScreen extends StatefulWidget {
   const LockAccountScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFFDFBF7),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFFDFBF7),
-        elevation: 0,
-        leadingWidth: Navigator.canPop(context) ? 70 : null,
-        leading: Navigator.canPop(context)
-            ? Padding(
-                padding: const EdgeInsets.only(left: 16.0, top: 8.0, bottom: 8.0),
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF5EFE6),
-                    shape: BoxShape.circle,
-                  ),
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Color(0xFF2D1500),
-                      size: 18,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              )
-            : null,
-        title: const Text('Customer Accounts', style: TextStyle(color: Color(0xFF2D1500), fontWeight: FontWeight.bold)),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Column(
-          children: [
-            TextField(
-              decoration: InputDecoration(
-                hintText: 'Search customers...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: const Color(0xFFF5EFE6),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _filterChip("All", true), _filterChip("Active", false),
-                  _filterChip("Locked", false), _filterChip("Suspended", false),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: ListView(
-                children: [
-                  _buildUserItem(context, "Sarah Johnson", "sarah@example.com", "24 orders", "Active", Colors.green),
-                  _buildUserItem(context, "Mike Rodriguez", "mike@example.com", "18 orders", "Active", Colors.green),
-                  _buildUserItem(context, "Tom Keller", "tom@example.com", "5 orders", "Locked", Colors.red),
-                  _buildUserItem(context, "Lisa Monroe", "lisa@example.com", "12 orders", "Suspended", Colors.orange),
-                ],
-              ),
-            )
-          ],
-        ),
-      ),
-    );
+  State<LockAccountScreen> createState() => _LockAccountScreenState();
+}
+
+class _LockAccountScreenState extends State<LockAccountScreen> {
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final eid = context.read<AuthProvider>().currentEmployee?.id;
+    if (eid != null) context.read<AdminCustomerProvider>().initForAdmin(eid);
   }
 
-  Widget _filterChip(String label, bool isSelected) {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      child: Chip(
-        label: Text(label, style: TextStyle(color: isSelected ? Colors.white : Colors.black)),
-        backgroundColor: isSelected ? const Color(0xFF5C3A21) : const Color(0xFFF5EFE6),
-      ),
-    );
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
-  Widget _buildUserItem(BuildContext context, String name, String email, String orders, String status, Color statusColor) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Row(
-        children: [
-          const CircleAvatar(radius: 24, backgroundImage: NetworkImage('https://images.unsplash.com/photo-1494790108377-be9c29b29330')),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                      child: Text(status, style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold)),
-                    )
-                  ],
-                ),
-                Text(email, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                Text(orders, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-              ],
-            ),
+  Color _statusColor(String s) {
+    switch (s) {
+      case 'active':
+        return Colors.green;
+      case 'locked':
+        return AppColors.destructive;
+      case 'disabled':
+        return Colors.grey;
+      default:
+        return AppColors.textMuted;
+    }
+  }
+
+  void _showActionDialog(int customerId, String action, String label) {
+    final reasonCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: Text(label),
+        content: TextField(
+          controller: reasonCtrl,
+          decoration: const InputDecoration(
+            hintText: 'Reason (required)',
+            border: OutlineInputBorder(),
           ),
-          IconButton(
-            icon: Icon(Icons.person_remove_alt_1, color: status == "Locked" ? Colors.green : Colors.red),
-            onPressed: () => _showLockBottomSheet(context, name, email, orders),
-          )
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final reason = reasonCtrl.text.trim();
+              if (reason.isEmpty) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(
+                    content: Text('Reason is required.'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+                return;
+              }
+              Navigator.pop(ctx);
+              final p = context.read<AdminCustomerProvider>();
+              bool ok;
+              switch (action) {
+                case 'lock':
+                  ok = await p.lockCustomer(customerId, reason);
+                  break;
+                case 'unlock':
+                  ok = await p.unlockCustomer(customerId, reason);
+                  break;
+                case 'disable':
+                  ok = await p.disableCustomer(customerId, reason);
+                  break;
+                case 'enable':
+                  ok = await p.enableCustomer(customerId, reason);
+                  break;
+                default:
+                  ok = false;
+              }
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(ok ? 'Success.' : (p.error ?? 'Failed.')),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: ok
+                        ? AppColors.success
+                        : AppColors.destructive,
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text('Confirm'),
+          ),
         ],
       ),
     );
   }
 
-  void _showLockBottomSheet(BuildContext context, String name, String email, String orders) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)))),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const CircleAvatar(backgroundImage: NetworkImage('https://images.unsplash.com/photo-1494790108377-be9c29b29330')),
-                title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text("$email · $orders"),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(child: ElevatedButton.icon(onPressed: (){}, icon: const Icon(Icons.lock), label: const Text("Lock"), style: ElevatedButton.styleFrom(backgroundColor: Colors.red))),
-                  const SizedBox(width: 12),
-                  Expanded(child: OutlinedButton.icon(onPressed: (){}, icon: const Icon(Icons.lock_open), label: const Text("Unlock"))),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Text("Reason", style: TextStyle(fontWeight: FontWeight.bold)),
-              RadioListTile(value: 1, groupValue: 1, onChanged: (v){}, title: const Text("Suspicious Activity")),
-              RadioListTile(value: 2, groupValue: 1, onChanged: (v){}, title: const Text("Policy Violation")),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red, minimumSize: const Size(double.infinity, 48)),
-                child: const Text("Lock Account"),
-              )
-            ],
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminCustomerProvider>();
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text('Customer Accounts', style: AppTextStyles.sectionTitle),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => p.setKeyword(v),
+                    decoration: InputDecoration(
+                      hintText: 'Search...',
+                      prefixIcon: const Icon(Icons.search),
+                      filled: true,
+                      fillColor: AppColors.input,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DropdownButton<String>(
+                  value: p.filter,
+                  items: const [
+                    DropdownMenuItem(value: 'all', child: Text('All')),
+                    DropdownMenuItem(value: 'active', child: Text('Active')),
+                    DropdownMenuItem(value: 'locked', child: Text('Locked')),
+                    DropdownMenuItem(
+                      value: 'disabled',
+                      child: Text('Disabled'),
+                    ),
+                  ],
+                  onChanged: (v) => p.setFilter(v ?? 'all'),
+                ),
+              ],
+            ),
           ),
-        );
-      },
+          Expanded(
+            child: p.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : p.customers.isEmpty
+                ? Center(
+                    child: Text(
+                      'No customers.',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: () => p.load(),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                      itemCount: p.customers.length,
+                      itemBuilder: (_, i) {
+                        final c = p.customers[i];
+                        final status = c['status'] as String;
+                        final sc = _statusColor(status);
+                        return Card(
+                          color: AppColors.card,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: AppColors.input,
+                              child: Text(
+                                (c['full_name'] as String? ?? '?')[0]
+                                    .toUpperCase(),
+                                style: TextStyle(color: AppColors.primary),
+                              ),
+                            ),
+                            title: Text(
+                              c['full_name'] as String? ?? '',
+                              style: AppTextStyles.labelMedium.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${c['email']} · Failed: ${c['failed_login_attempts'] ?? 0}',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: sc.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    status,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: sc,
+                                    ),
+                                  ),
+                                ),
+                                if (status != 'locked') ...[
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.lock,
+                                      color: AppColors.destructive,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => _showActionDialog(
+                                      c['id'] as int,
+                                      'lock',
+                                      'Lock Account',
+                                    ),
+                                  ),
+                                ],
+                                if (status == 'locked') ...[
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.lock_open,
+                                      color: Colors.green,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => _showActionDialog(
+                                      c['id'] as int,
+                                      'unlock',
+                                      'Unlock Account',
+                                    ),
+                                  ),
+                                ],
+                                if (status != 'disabled' &&
+                                    status != 'locked') ...[
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.block,
+                                      color: Colors.grey,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => _showActionDialog(
+                                      c['id'] as int,
+                                      'disable',
+                                      'Disable Account',
+                                    ),
+                                  ),
+                                ],
+                                if (status == 'disabled') ...[
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.check_circle,
+                                      color: Colors.green,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => _showActionDialog(
+                                      c['id'] as int,
+                                      'enable',
+                                      'Enable Account',
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

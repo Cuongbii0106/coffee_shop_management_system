@@ -43,8 +43,10 @@ class OrderProvider extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
-      _orders = await _orderRepo.getOrdersByCustomer(_customerId!,
-          status: status ?? _selectedFilter);
+      _orders = await _orderRepo.getOrdersByCustomer(
+        _customerId!,
+        status: status ?? _selectedFilter,
+      );
     } catch (e) {
       _errorMessage = 'Failed to load orders.';
     } finally {
@@ -66,8 +68,7 @@ class OrderProvider extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
-      _selectedOrder =
-          await _orderRepo.getOrderDetail(orderId, _customerId!);
+      _selectedOrder = await _orderRepo.getOrderDetail(orderId, _customerId!);
     } catch (e) {
       _errorMessage = 'Failed to load order details.';
     } finally {
@@ -104,8 +105,7 @@ class OrderProvider extends ChangeNotifier {
       notifyListeners();
       return success;
     } catch (e) {
-      _errorMessage =
-          e.toString().replaceFirst('Exception: ', '');
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
       _isCancelling = false;
       notifyListeners();
       return false;

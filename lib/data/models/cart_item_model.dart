@@ -7,7 +7,8 @@ class CartItemModel {
   final String sugarLevel;
   final String iceLevel;
   final int quantity;
-  final int unitPrice; // effective product price at add-to-cart time (excludes size/topping extras)
+  final int
+  unitPrice; // effective product price at add-to-cart time (excludes size/topping extras)
   final String? note;
   final String customizationKey;
 

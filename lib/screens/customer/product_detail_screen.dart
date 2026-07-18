@@ -165,19 +165,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               backgroundColor: AppColors.success,
               margin: const EdgeInsets.all(16),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(cartProvider.errorMessage ??
-                  'Failed to add to cart.'),
+              content: Text(
+                cartProvider.errorMessage ?? 'Failed to add to cart.',
+              ),
               behavior: SnackBarBehavior.floating,
               backgroundColor: AppColors.destructive,
               margin: const EdgeInsets.all(16),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           );
         }
@@ -200,25 +203,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: AppColors.card,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.login,
-                  size: 48, color: AppColors.primary),
+              const Icon(Icons.login, size: 48, color: AppColors.primary),
               const SizedBox(height: 16),
-              Text('Login Required',
-                  style: AppTextStyles.sectionTitle.copyWith(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                'Login Required',
+                style: AppTextStyles.sectionTitle.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 8),
               Text(
                 'Please log in to add items to your cart.',
                 textAlign: TextAlign.center,
-                style: AppTextStyles.bodyMedium
-                    .copyWith(color: AppColors.textMuted),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textMuted,
+                ),
               ),
               const SizedBox(height: 24),
               Row(
@@ -229,11 +235,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(ctx),
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(
-                              color: AppColors.muted),
+                          side: const BorderSide(color: AppColors.muted),
                           shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                         child: const Text('Cancel'),
                       ),
@@ -251,8 +256,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                         child: const Text('Login'),
                       ),
@@ -283,16 +288,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.error_outline,
-                    size: 48, color: AppColors.destructive),
+                const Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: AppColors.destructive,
+                ),
                 const SizedBox(height: 16),
-                Text(_loadError ?? 'Product not found.',
-                    style: AppTextStyles.bodyMedium
-                        .copyWith(color: AppColors.destructive)),
+                Text(
+                  _loadError ?? 'Product not found.',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.destructive,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 ElevatedButton(
-                    onPressed: _onBack,
-                    child: const Text('Go Back')),
+                  onPressed: _onBack,
+                  child: const Text('Go Back'),
+                ),
               ],
             ),
           ),
@@ -301,7 +313,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
 
     final product = _detail!.product;
-    final hasPromo = product.promotionalPrice != null &&
+    final hasPromo =
+        product.promotionalPrice != null &&
         product.promotionalPrice! < product.basePrice;
 
     return Scaffold(
@@ -340,8 +353,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             errorBuilder: (context, error, stackTrace) {
               return Container(
                 color: AppColors.muted,
-                child: const Icon(Icons.coffee,
-                    size: 80, color: AppColors.textMuted),
+                child: const Icon(
+                  Icons.coffee,
+                  size: 80,
+                  color: AppColors.textMuted,
+                ),
               );
             },
           ),
@@ -375,33 +391,39 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   if (product.isBestSeller || product.isFeatured)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.accent,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        product.isBestSeller
-                            ? 'Best Seller'
-                            : 'Featured',
+                        product.isBestSeller ? 'Best Seller' : 'Featured',
                         style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700),
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   if (product.isOutOfStock) ...[
                     const SizedBox(width: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.destructive.withValues(alpha: 0.9),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text('Out of Stock',
-                          style: AppTextStyles.labelSmall.copyWith(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w700)),
+                      child: Text(
+                        'Out of Stock',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ],
                 ],
@@ -433,8 +455,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
               ],
             ),
-            child: const Icon(Icons.arrow_back,
-                color: AppColors.text, size: 22),
+            child: const Icon(
+              Icons.arrow_back,
+              color: AppColors.text,
+              size: 22,
+            ),
           ),
         ),
         GestureDetector(
@@ -455,9 +480,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
             child: Icon(
               _isFavorite ? Icons.favorite : Icons.favorite_border,
-              color: _isFavorite
-                  ? AppColors.destructive
-                  : AppColors.text,
+              color: _isFavorite ? AppColors.destructive : AppColors.text,
               size: 22,
             ),
           ),
@@ -488,16 +511,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(product.name,
-                        style: AppTextStyles.sectionTitle.copyWith(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.text)),
+                    Text(
+                      product.name,
+                      style: AppTextStyles.sectionTitle.copyWith(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.text,
+                      ),
+                    ),
                     if (_detail!.categoryName.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      Text(_detail!.categoryName,
-                          style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.textMuted)),
+                      Text(
+                        _detail!.categoryName,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -517,9 +546,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   Text(
                     '${(product.effectivePrice ~/ 1000)}k',
                     style: AppTextStyles.sectionTitle.copyWith(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary),
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
                   ),
                 ],
               ),
@@ -527,9 +557,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
           if (product.description != null) ...[
             const SizedBox(height: 8),
-            Text(product.description!,
-                style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textMuted, height: 1.4)),
+            Text(
+              product.description!,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textMuted,
+                height: 1.4,
+              ),
+            ),
           ],
           const SizedBox(height: 12),
           _buildRatingRow(product),
@@ -555,16 +589,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget _buildRatingRow(ProductModel product) {
     final rp = context.watch<ReviewProvider>();
     final summary = rp.ratingSummary;
-    return Row(children: [
-      const Icon(Icons.star, color: Color(0xFFF4B83F), size: 18),
-      const SizedBox(width: 6),
-      Text(
-        summary != null && summary.reviewCount > 0
-            ? '${summary.averageRating.toStringAsFixed(1)} (${summary.reviewCount} reviews)'
-            : 'No reviews yet',
-        style: AppTextStyles.labelSmall.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600),
-      ),
-    ]);
+    return Row(
+      children: [
+        const Icon(Icons.star, color: Color(0xFFF4B83F), size: 18),
+        const SizedBox(width: 6),
+        Text(
+          summary != null && summary.reviewCount > 0
+              ? '${summary.averageRating.toStringAsFixed(1)} (${summary.reviewCount} reviews)'
+              : 'No reviews yet',
+          style: AppTextStyles.labelSmall.copyWith(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
   }
 
   // ── Size Selector ────────────────────────────────────────────────────
@@ -575,60 +614,69 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Size',
-            style: AppTextStyles.labelLarge
-                .copyWith(fontWeight: FontWeight.w700)),
+        Text(
+          'Size',
+          style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 10),
         Row(
           children: sizes.asMap().entries.map((entry) {
             final index = entry.key;
             final size = entry.value;
             final isSelected = size.id == _selectedSize?.id;
-            final extraLabel =
-                size.extraPrice > 0 ? '+${size.extraPrice ~/ 1000}k' : null;
+            final extraLabel = size.extraPrice > 0
+                ? '+${size.extraPrice ~/ 1000}k'
+                : null;
             return Expanded(
               child: Padding(
-                padding:
-                    EdgeInsets.only(right: index < sizes.length - 1 ? 10 : 0),
+                padding: EdgeInsets.only(
+                  right: index < sizes.length - 1 ? 10 : 0,
+                ),
                 child: GestureDetector(
                   onTap: () => _onSizeSelected(size),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.primary
-                          : AppColors.card,
+                      color: isSelected ? AppColors.primary : AppColors.card,
                       borderRadius: BorderRadius.circular(16),
                       border: isSelected
                           ? null
-                          : Border.all(
-                              color: AppColors.muted, width: 1.5),
+                          : Border.all(color: AppColors.muted, width: 1.5),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(size.name.toUpperCase(),
-                            style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: isSelected
-                                    ? AppColors.white
-                                    : AppColors.text)),
+                        Text(
+                          size.name.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: isSelected
+                                ? AppColors.white
+                                : AppColors.text,
+                          ),
+                        ),
                         const SizedBox(height: 2),
-                        Text(size.name == 'M' ? '12oz' : '16oz',
-                            style: AppTextStyles.labelSmall.copyWith(
-                                color: isSelected
-                                    ? AppColors.white
-                                    : AppColors.textMuted)),
+                        Text(
+                          size.name == 'M' ? '12oz' : '16oz',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: isSelected
+                                ? AppColors.white
+                                : AppColors.textMuted,
+                          ),
+                        ),
                         if (extraLabel != null) ...[
                           const SizedBox(height: 1),
-                          Text(extraLabel,
-                              style: AppTextStyles.labelSmall.copyWith(
-                                  fontSize: 10,
-                                  color: isSelected
-                                      ? AppColors.white
-                                      : AppColors.textMuted)),
+                          Text(
+                            extraLabel,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              fontSize: 10,
+                              color: isSelected
+                                  ? AppColors.white
+                                  : AppColors.textMuted,
+                            ),
+                          ),
                         ],
                       ],
                     ),
@@ -645,24 +693,37 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // ── Sugar / Ice Chips ────────────────────────────────────────────────
 
   Widget _buildSugarSelector() {
-    return _buildOptionChips('Sugar Level', sugarOptions, _selectedSugar,
-        (v) => setState(() => _selectedSugar = v));
+    return _buildOptionChips(
+      'Sugar Level',
+      sugarOptions,
+      _selectedSugar,
+      (v) => setState(() => _selectedSugar = v),
+    );
   }
 
   Widget _buildIceSelector() {
-    return _buildOptionChips('Ice Level', iceOptions, _selectedIce,
-        (v) => setState(() => _selectedIce = v));
+    return _buildOptionChips(
+      'Ice Level',
+      iceOptions,
+      _selectedIce,
+      (v) => setState(() => _selectedIce = v),
+    );
   }
 
   Widget _buildOptionChips(
-      String title, List<String> options, String selected, Function(String) onSelect) {
+    String title,
+    List<String> options,
+    String selected,
+    Function(String) onSelect,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(title,
-            style: AppTextStyles.labelLarge
-                .copyWith(fontWeight: FontWeight.w700)),
+        Text(
+          title,
+          style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -674,25 +735,26 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 10),
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.accent.withValues(alpha: 0.2)
                       : AppColors.card,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isSelected
-                        ? AppColors.accent
-                        : AppColors.muted,
+                    color: isSelected ? AppColors.accent : AppColors.muted,
                     width: isSelected ? 1.5 : 1,
                   ),
                 ),
-                child: Text(option,
-                    style: AppTextStyles.labelMedium.copyWith(
-                        color: isSelected
-                            ? AppColors.primary
-                            : AppColors.textMuted,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  option,
+                  style: AppTextStyles.labelMedium.copyWith(
+                    color: isSelected ? AppColors.primary : AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             );
           }).toList(),
@@ -709,37 +771,44 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(children: [
-          Text('Toppings',
-              style: AppTextStyles.labelLarge
-                  .copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(width: 6),
-          Text('(+price each)',
-              style: AppTextStyles.labelSmall
-                  .copyWith(color: AppColors.textMuted)),
-        ]),
+        Row(
+          children: [
+            Text(
+              'Toppings',
+              style: AppTextStyles.labelLarge.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '(+price each)',
+              style: AppTextStyles.labelSmall.copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: toppings.map((topping) {
-            final isSelected =
-                _selectedToppingIds.contains(topping.id);
+            final isSelected = _selectedToppingIds.contains(topping.id);
             return GestureDetector(
               onTap: () => _onToppingToggle(topping.id!),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 10),
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.accent.withValues(alpha: 0.25)
                       : AppColors.card,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isSelected
-                        ? AppColors.accent
-                        : AppColors.muted,
+                    color: isSelected ? AppColors.accent : AppColors.muted,
                     width: isSelected ? 1.5 : 1,
                   ),
                 ),
@@ -747,17 +816,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (isSelected) ...[
-                      const Icon(Icons.check,
-                          color: AppColors.primary, size: 14),
+                      const Icon(
+                        Icons.check,
+                        color: AppColors.primary,
+                        size: 14,
+                      ),
                       const SizedBox(width: 4),
                     ],
                     Text(
                       '${topping.name} (+${topping.price ~/ 1000}k)',
                       style: AppTextStyles.labelMedium.copyWith(
-                          color: isSelected
-                              ? AppColors.primary
-                              : AppColors.textMuted,
-                          fontWeight: FontWeight.w600),
+                        color: isSelected
+                            ? AppColors.primary
+                            : AppColors.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -804,20 +877,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         width: 40,
                         height: 44,
                         alignment: Alignment.center,
-                        child: Icon(Icons.remove,
-                            color: _quantity > 1
-                                ? AppColors.primary
-                                : AppColors.textMuted
-                                    .withValues(alpha: 0.5),
-                            size: 18),
+                        child: Icon(
+                          Icons.remove,
+                          color: _quantity > 1
+                              ? AppColors.primary
+                              : AppColors.textMuted.withValues(alpha: 0.5),
+                          size: 18,
+                        ),
                       ),
                     ),
                     SizedBox(
                       width: 30,
-                      child: Text('$_quantity',
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.labelLarge.copyWith(
-                              fontWeight: FontWeight.w700)),
+                      child: Text(
+                        '$_quantity',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.labelLarge.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                     GestureDetector(
                       onTap: _onQuantityIncrease,
@@ -829,8 +906,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           color: AppColors.primary,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.add,
-                            color: AppColors.white, size: 18),
+                        child: const Icon(
+                          Icons.add,
+                          color: AppColors.white,
+                          size: 18,
+                        ),
                       ),
                     ),
                   ],
@@ -856,11 +936,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           ? 'Out of Stock'
                           : 'Add to Cart · ${(_totalPrice ~/ 1000)}k',
                       style: AppTextStyles.labelLarge.copyWith(
-                          fontSize: 15,
-                          color: disabled
-                              ? AppColors.textMuted
-                              : AppColors.white,
-                          fontWeight: FontWeight.w700),
+                        fontSize: 15,
+                        color: disabled ? AppColors.textMuted : AppColors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),

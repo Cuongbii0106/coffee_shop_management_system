@@ -16,8 +16,26 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
   final _searchCtrl = TextEditingController();
   Timer? _debounce;
 
-  static const _tabs = ['all', 'pending_confirmation', 'confirmed', 'preparing', 'ready', 'delivering', 'completed', 'cancelled'];
-  static const _labels = ['All', 'Pending', 'Confirmed', 'Preparing', 'Ready', 'Delivering', 'Completed', 'Cancelled'];
+  static const _tabs = [
+    'all',
+    'pending_confirmation',
+    'confirmed',
+    'preparing',
+    'ready',
+    'delivering',
+    'completed',
+    'cancelled',
+  ];
+  static const _labels = [
+    'All',
+    'Pending',
+    'Confirmed',
+    'Preparing',
+    'Ready',
+    'Delivering',
+    'Completed',
+    'Cancelled',
+  ];
 
   @override
   void initState() {
@@ -32,7 +50,9 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
 
   @override
   void dispose() {
-    _debounce?.cancel(); _searchCtrl.dispose(); super.dispose();
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   void _onSearch(String v) {
@@ -52,7 +72,11 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
     return AppColors.textMuted;
   }
 
-  String _label(String s) => s.replaceAll('_', ' ').split(' ').map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
+  String _label(String s) => s
+      .replaceAll('_', ' ')
+      .split(' ')
+      .map((w) => w[0].toUpperCase() + w.substring(1))
+      .join(' ');
 
   @override
   Widget build(BuildContext context) {
@@ -60,78 +84,149 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: Text('Orders', style: AppTextStyles.sectionTitle)),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: TextField(
-            controller: _searchCtrl,
-            onChanged: _onSearch,
-            style: AppTextStyles.input,
-            decoration: InputDecoration(
-              hintText: 'Search order code, customer...',
-              prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
-              filled: true, fillColor: AppColors.input,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-            ),
-          ),
-        ),
-        SizedBox(
-          height: 50,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            itemCount: _tabs.length,
-            itemBuilder: (_, i) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: ChoiceChip(
-                label: Text(_labels[i]),
-                selected: p.filter == _tabs[i],
-                onSelected: (_) => p.setFilter(_tabs[i]),
-                selectedColor: AppColors.primary,
-                labelStyle: TextStyle(color: p.filter == _tabs[i] ? AppColors.white : AppColors.text, fontSize: 12),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: _onSearch,
+              style: AppTextStyles.input,
+              decoration: InputDecoration(
+                hintText: 'Search order code, customer...',
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: AppColors.textMuted,
+                ),
+                filled: true,
+                fillColor: AppColors.input,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
-        ),
-        Expanded(
-          child: p.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : p.orders.isEmpty
-                  ? Center(child: Text('No orders found.', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)))
-                  : RefreshIndicator(
-                      onRefresh: () => p.refreshAll(),
-                      child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                        itemCount: p.orders.length,
-                        itemBuilder: (_, i) {
-                          final o = p.orders[i];
-                          final sc = _sc(o['order_status'] as String? ?? '');
-                          return GestureDetector(
-                            onTap: () => Navigator.pushNamed(context, '/staff/order-detail', arguments: o['id'] as int),
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(20)),
-                              child: Row(children: [
-                                Container(padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(color: AppColors.input, shape: BoxShape.circle),
-                                    child: const Icon(Icons.receipt, color: AppColors.textMuted, size: 20)),
-                                const SizedBox(width: 12),
-                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(o['order_code'] as String, style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w700)),
-                                  Text('${o['customer_name']} · ${o['customer_phone']}',
-                                      style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
-                                ])),
-                                Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(color: sc.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                                    child: Text(_label(o['order_status'] as String? ?? ''), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: sc))),
-                              ]),
+          SizedBox(
+            height: 50,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              itemCount: _tabs.length,
+              itemBuilder: (_, i) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ChoiceChip(
+                  label: Text(_labels[i]),
+                  selected: p.filter == _tabs[i],
+                  onSelected: (_) => p.setFilter(_tabs[i]),
+                  selectedColor: AppColors.primary,
+                  labelStyle: TextStyle(
+                    color: p.filter == _tabs[i]
+                        ? AppColors.white
+                        : AppColors.text,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: p.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : p.orders.isEmpty
+                ? Center(
+                    child: Text(
+                      'No orders found.',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: () => p.refreshAll(),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      itemCount: p.orders.length,
+                      itemBuilder: (_, i) {
+                        final o = p.orders[i];
+                        final sc = _sc(o['order_status'] as String? ?? '');
+                        return GestureDetector(
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            '/staff/order-detail',
+                            arguments: o['id'] as int,
+                          ),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppColors.card,
+                              borderRadius: BorderRadius.circular(20),
                             ),
-                          );
-                        },
-                      )),
-        ),
-      ]),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.input,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.receipt,
+                                    color: AppColors.textMuted,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        o['order_code'] as String,
+                                        style: AppTextStyles.labelMedium
+                                            .copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                      Text(
+                                        '${o['customer_name']} · ${o['customer_phone']}',
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: sc.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    _label(o['order_status'] as String? ?? ''),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: sc,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

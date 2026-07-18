@@ -35,7 +35,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final input = _emailController.text.trim();
     if (input.isEmpty) {
       setState(
-          () => _errorMessage = 'Please enter your email or phone number.');
+        () => _errorMessage = 'Please enter your email or phone number.',
+      );
       return;
     }
 
@@ -79,8 +80,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: AppColors.card,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
             title: const Text('🔧 Demo OTP'),
             content: Text(
               'OTP code: $rawOtp\n\nThis dialog only appears in debug mode.\nIn production, the OTP would be sent via email/SMS.',
@@ -101,10 +103,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         Navigator.pushNamed(
           context,
           '/enter-otp',
-          arguments: {
-            'customerId': customer.id,
-            'destination': customer.email,
-          },
+          arguments: {'customerId': customer.id, 'destination': customer.email},
         );
       }
     } catch (e) {
@@ -189,8 +188,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       children: [
         Text(
           'Email or Phone',
-          style:
-              AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
+          style: AppTextStyles.labelMedium.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         Container(
@@ -216,8 +216,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 size: 22,
               ),
               border: InputBorder.none,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 16,
+              ),
             ),
           ),
         ),
@@ -230,14 +232,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       padding: const EdgeInsets.only(top: 12),
       child: Row(
         children: [
-          const Icon(Icons.error_outline,
-              color: AppColors.destructive, size: 18),
+          const Icon(
+            Icons.error_outline,
+            color: AppColors.destructive,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _errorMessage!,
-              style: AppTextStyles.bodySmall
-                  .copyWith(color: AppColors.destructive),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.destructive,
+              ),
             ),
           ),
         ],
@@ -269,8 +275,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
                 ),
               )
-            : Text('Send OTP',
-                style: AppTextStyles.button.copyWith(color: AppColors.white)),
+            : Text(
+                'Send OTP',
+                style: AppTextStyles.button.copyWith(color: AppColors.white),
+              ),
       ),
     );
   }
@@ -282,13 +290,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         child: RichText(
           text: TextSpan(
             text: 'Remember your password? ',
-            style: AppTextStyles.bodyMedium
-                .copyWith(color: AppColors.textMuted),
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textMuted,
+            ),
             children: [
-              TextSpan(
-                text: 'Back to Login',
-                style: AppTextStyles.link,
-              ),
+              TextSpan(text: 'Back to Login', style: AppTextStyles.link),
             ],
           ),
         ),

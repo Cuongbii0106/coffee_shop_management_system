@@ -65,8 +65,8 @@ class ProductModel {
       promotionalPrice: map['promotional_price'] as int?,
       isBestSeller: (map['is_best_seller'] as int?) == 1,
       isFeatured: (map['is_featured'] as int?) == 1,
-      availabilityStatus: (map['availability_status'] as String?) ??
-          AvailabilityStatus.inStock,
+      availabilityStatus:
+          (map['availability_status'] as String?) ?? AvailabilityStatus.inStock,
       createdAt: map['created_at'] as String,
       updatedAt: map['updated_at'] as String,
     );

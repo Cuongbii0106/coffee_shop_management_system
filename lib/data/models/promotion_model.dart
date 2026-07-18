@@ -37,9 +37,11 @@ class PromotionModel {
 
   bool get isActive => status == 'active';
   bool get isExpired => DateTime.parse(endAt).isBefore(DateTime.now().toUtc());
-  bool get isNotStarted => DateTime.parse(startAt).isAfter(DateTime.now().toUtc());
+  bool get isNotStarted =>
+      DateTime.parse(startAt).isAfter(DateTime.now().toUtc());
   bool get hasUsageRemaining => usageLimit == null || usedCount < usageLimit!;
-  bool get isUsable => isActive && !isExpired && !isNotStarted && hasUsageRemaining;
+  bool get isUsable =>
+      isActive && !isExpired && !isNotStarted && hasUsageRemaining;
 
   /// Calculate discount amount for a given subtotal.
   int calculateDiscount(int subtotal) {

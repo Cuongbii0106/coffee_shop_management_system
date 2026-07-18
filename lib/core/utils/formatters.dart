@@ -32,8 +32,18 @@ class Formatters {
     try {
       final dt = DateTime.parse(iso).toLocal();
       final months = [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
       ];
       final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
       final am = dt.hour >= 12 ? 'PM' : 'AM';
@@ -47,26 +57,40 @@ class Formatters {
   /// Format order status for display.
   static String orderStatus(String status) {
     switch (status) {
-      case 'pending_confirmation': return 'Pending Confirmation';
-      case 'confirmed': return 'Confirmed';
-      case 'preparing': return 'Preparing';
-      case 'ready': return 'Ready';
-      case 'delivering': return 'Delivering';
-      case 'completed': return 'Completed';
-      case 'cancelled': return 'Cancelled';
-      default: return status.replaceAll('_', ' ');
+      case 'pending_confirmation':
+        return 'Pending Confirmation';
+      case 'confirmed':
+        return 'Confirmed';
+      case 'preparing':
+        return 'Preparing';
+      case 'ready':
+        return 'Ready';
+      case 'delivering':
+        return 'Delivering';
+      case 'completed':
+        return 'Completed';
+      case 'cancelled':
+        return 'Cancelled';
+      default:
+        return status.replaceAll('_', ' ');
     }
   }
 
   /// Format payment status for display.
   static String paymentStatus(String status) {
     switch (status) {
-      case 'unpaid': return 'Unpaid';
-      case 'pending': return 'Pending';
-      case 'paid': return 'Paid';
-      case 'failed': return 'Failed';
-      case 'refunded': return 'Refunded';
-      default: return status;
+      case 'unpaid':
+        return 'Unpaid';
+      case 'pending':
+        return 'Pending';
+      case 'paid':
+        return 'Paid';
+      case 'failed':
+        return 'Failed';
+      case 'refunded':
+        return 'Refunded';
+      default:
+        return status;
     }
   }
 }

@@ -11,6 +11,18 @@ import 'providers/staff_menu_provider.dart';
 import 'providers/staff_promotion_provider.dart';
 import 'providers/staff_report_provider.dart';
 import 'providers/staff_feedback_provider.dart';
+import 'providers/admin_customer_provider.dart';
+import 'providers/admin_settings_provider.dart';
+import 'providers/admin_staff_provider.dart';
+import 'providers/admin_campaign_provider.dart';
+import 'providers/admin_dashboard_provider.dart';
+import 'providers/admin_report_provider.dart';
+import 'providers/admin_audit_provider.dart';
+import 'screens/admin/auth_matrix_screen.dart';
+import 'screens/admin/campaign_engine_screen.dart';
+import 'screens/admin/create_campaign_screen.dart';
+import 'screens/admin/reports_screen.dart';
+import 'screens/admin/audit_logs_screen.dart';
 import 'screens/staff/staff_discounts_screen.dart';
 import 'screens/staff/staff_create_discount_screen.dart';
 import 'screens/staff/staff_reports_screen.dart';
@@ -52,39 +64,24 @@ class BrewMateApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider()..initialize(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => CartProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => CheckoutProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => OrderProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => ReviewProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => StaffOrderProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => NotificationProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => StaffMenuProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => StaffPromotionProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => StaffReportProvider(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => StaffFeedbackProvider(),
-        ),
+        ChangeNotifierProvider(create: (_) => AuthProvider()..initialize()),
+        ChangeNotifierProvider(create: (_) => CartProvider()),
+        ChangeNotifierProvider(create: (_) => CheckoutProvider()),
+        ChangeNotifierProvider(create: (_) => OrderProvider()),
+        ChangeNotifierProvider(create: (_) => ReviewProvider()),
+        ChangeNotifierProvider(create: (_) => StaffOrderProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider(create: (_) => StaffMenuProvider()),
+        ChangeNotifierProvider(create: (_) => StaffPromotionProvider()),
+        ChangeNotifierProvider(create: (_) => StaffReportProvider()),
+        ChangeNotifierProvider(create: (_) => StaffFeedbackProvider()),
+        ChangeNotifierProvider(create: (_) => AdminCustomerProvider()),
+        ChangeNotifierProvider(create: (_) => AdminSettingsProvider()),
+        ChangeNotifierProvider(create: (_) => AdminStaffProvider()),
+        ChangeNotifierProvider(create: (_) => AdminCampaignProvider()),
+        ChangeNotifierProvider(create: (_) => AdminDashboardProvider()),
+        ChangeNotifierProvider(create: (_) => AdminReportProvider()),
+        ChangeNotifierProvider(create: (_) => AdminAuditProvider()),
       ],
       child: MaterialApp(
         title: 'BrewMate',
@@ -112,6 +109,12 @@ class BrewMateApp extends StatelessWidget {
           '/address-management': (context) => const AddressManagementScreen(),
           '/change-password': (context) => const ChangePasswordScreen(),
           '/admin': (context) => const AdminNavigationHolder(),
+          '/admin/auth-matrix': (context) => const AuthMatrixScreen(),
+          '/admin/campaigns': (context) => const CampaignEngineScreen(),
+          '/admin/campaign/create': (context) => const CreateCampaignScreen(),
+          '/admin/campaign/edit': (context) => const CreateCampaignScreen(),
+          '/admin/reports': (context) => const ReportsScreen(),
+          '/admin/audit-logs': (context) => const AuditLogsScreen(),
           '/staff': (context) => const StaffNavigationHolder(),
           '/staff/orders': (context) => const StaffOrdersScreen(),
           '/staff/order-detail': (context) => const StaffOrderDetailScreen(),
@@ -120,8 +123,10 @@ class BrewMateApp extends StatelessWidget {
           '/staff/product/add': (context) => const StaffAddProductScreen(),
           '/staff/product/edit': (context) => const StaffEditProductScreen(),
           '/staff/discounts': (context) => const StaffDiscountsScreen(),
-          '/staff/discount/create': (context) => const StaffCreateDiscountScreen(),
-          '/staff/discount/edit': (context) => const StaffCreateDiscountScreen(),
+          '/staff/discount/create': (context) =>
+              const StaffCreateDiscountScreen(),
+          '/staff/discount/edit': (context) =>
+              const StaffCreateDiscountScreen(),
           '/staff/reports': (context) => const StaffReportsScreen(),
           '/staff/feedback': (context) => const StaffFeedbackScreen(),
           '/notifications': (context) => const NotificationsScreen(),
@@ -139,11 +144,7 @@ class AuthGate extends StatelessWidget {
     final authProvider = context.watch<AuthProvider>();
 
     if (authProvider.isLoading && authProvider.currentUser == null) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (authProvider.isLoggedIn) {

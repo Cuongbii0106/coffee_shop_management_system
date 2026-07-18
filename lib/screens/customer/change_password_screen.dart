@@ -52,8 +52,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return;
     }
     if (!_hasMinLength) {
-      setState(
-          () => _errorMessage = 'Password must be at least 8 characters.');
+      setState(() => _errorMessage = 'Password must be at least 8 characters.');
       return;
     }
     if (newPass != confirm) {
@@ -61,8 +60,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return;
     }
     if (newPass == current) {
-      setState(() => _errorMessage =
-          'New password must be different from current password.');
+      setState(
+        () => _errorMessage =
+            'New password must be different from current password.',
+      );
       return;
     }
 
@@ -79,15 +80,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       }
 
       final repo = CustomerRepository();
-      final isCurrentValid =
-          await repo.verifyCurrentPassword(cid, current);
+      final isCurrentValid = await repo.verifyCurrentPassword(cid, current);
       if (!mounted) return;
 
       if (!isCurrentValid) {
         setState(() {
           _isLoading = false;
-          _errorMessage =
-              'Current password is incorrect. Please try again.';
+          _errorMessage = 'Current password is incorrect. Please try again.';
         });
         return;
       }
@@ -111,8 +110,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }
 
   void _redirectToLogin() {
-    Navigator.pushNamedAndRemoveUntil(
-        context, '/login', (route) => false);
+    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 
   void _showSuccess() {
@@ -171,9 +169,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: Text('Done',
-                      style:
-                          AppTextStyles.button.copyWith(color: AppColors.white)),
+                  child: Text(
+                    'Done',
+                    style: AppTextStyles.button.copyWith(
+                      color: AppColors.white,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -204,8 +205,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 label: 'Current Password',
                 controller: _currentPasswordController,
                 obscure: !_showCurrent,
-                onToggle: () =>
-                    setState(() => _showCurrent = !_showCurrent),
+                onToggle: () => setState(() => _showCurrent = !_showCurrent),
                 hint: 'Enter current password',
               ),
               const SizedBox(height: 20),
@@ -217,7 +217,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 hint: 'Enter new password',
                 onChanged: (_) {
                   setState(() {});
-                  if (_errorMessage != null) setState(() => _errorMessage = null);
+                  if (_errorMessage != null)
+                    setState(() => _errorMessage = null);
                 },
               ),
               const SizedBox(height: 20),
@@ -225,8 +226,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 label: 'Confirm New Password',
                 controller: _confirmPasswordController,
                 obscure: !_showConfirm,
-                onToggle: () =>
-                    setState(() => _showConfirm = !_showConfirm),
+                onToggle: () => setState(() => _showConfirm = !_showConfirm),
                 hint: 'Re-enter new password',
               ),
               if (_errorMessage != null) _buildError(),
@@ -288,7 +288,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       children: [
         Text(
           label,
-          style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
+          style: AppTextStyles.labelMedium.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         Container(
@@ -318,8 +320,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 ),
               ),
               border: InputBorder.none,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 16,
+              ),
             ),
           ),
         ),
@@ -332,14 +336,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       padding: const EdgeInsets.only(top: 12),
       child: Row(
         children: [
-          const Icon(Icons.error_outline,
-              color: AppColors.destructive, size: 18),
+          const Icon(
+            Icons.error_outline,
+            color: AppColors.destructive,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _errorMessage!,
               style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.destructive),
+                color: AppColors.destructive,
+              ),
             ),
           ),
         ],
@@ -371,8 +379,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
                 ),
               )
-            : Text('Update Password',
-                style: AppTextStyles.button.copyWith(color: AppColors.white)),
+            : Text(
+                'Update Password',
+                style: AppTextStyles.button.copyWith(color: AppColors.white),
+              ),
       ),
     );
   }

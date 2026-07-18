@@ -15,42 +15,56 @@ class OrderRepository {
 
   Future<OrderModel?> getById(int orderId, int customerId) async {
     final db = await _db.db;
-    final rows = await db.query('orders',
-        where: 'id = ? AND customer_id = ?',
-        whereArgs: [orderId, customerId], limit: 1);
+    final rows = await db.query(
+      'orders',
+      where: 'id = ? AND customer_id = ?',
+      whereArgs: [orderId, customerId],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return OrderModel.fromMap(rows.first);
   }
 
   Future<OrderModel?> getByCode(String orderCode, int customerId) async {
     final db = await _db.db;
-    final rows = await db.query('orders',
-        where: 'order_code = ? AND customer_id = ?',
-        whereArgs: [orderCode, customerId], limit: 1);
+    final rows = await db.query(
+      'orders',
+      where: 'order_code = ? AND customer_id = ?',
+      whereArgs: [orderCode, customerId],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return OrderModel.fromMap(rows.first);
   }
 
   Future<List<OrderItemModel>> getOrderItems(int orderId) async {
     final db = await _db.db;
-    final rows = await db.query('order_items',
-        where: 'order_id = ?', whereArgs: [orderId]);
+    final rows = await db.query(
+      'order_items',
+      where: 'order_id = ?',
+      whereArgs: [orderId],
+    );
     return rows.map((r) => OrderItemModel.fromMap(r)).toList();
   }
 
   Future<List<OrderItemToppingModel>> getOrderItemToppings(int itemId) async {
     final db = await _db.db;
-    final rows = await db.query('order_item_toppings',
-        where: 'order_item_id = ?', whereArgs: [itemId]);
+    final rows = await db.query(
+      'order_item_toppings',
+      where: 'order_item_id = ?',
+      whereArgs: [itemId],
+    );
     return rows.map((r) => OrderItemToppingModel.fromMap(r)).toList();
   }
 
   Future<bool> belongsToCustomer(int orderId, int customerId) async {
     final db = await _db.db;
-    final count = Sqflite.firstIntValue(await db.rawQuery(
-      'SELECT COUNT(*) FROM orders WHERE id = ? AND customer_id = ?',
-      [orderId, customerId],
-    ));
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery(
+        'SELECT COUNT(*) FROM orders WHERE id = ? AND customer_id = ?',
+        [orderId, customerId],
+      ),
+    );
     return (count ?? 0) > 0;
   }
 
@@ -58,13 +72,17 @@ class OrderRepository {
 
   Future<String> generateUniqueCode(Transaction txn) async {
     final now = DateTime.now();
-    final date = '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
+    final date =
+        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
     // Generate until unique
     for (int attempt = 0; attempt < 10; attempt++) {
       final rand = Random.secure().nextInt(999999).toString().padLeft(6, '0');
       final code = 'BRW-$date-$rand';
-      final exists = Sqflite.firstIntValue(await txn.rawQuery(
-        'SELECT COUNT(*) FROM orders WHERE order_code = ?', [code]));
+      final exists = Sqflite.firstIntValue(
+        await txn.rawQuery('SELECT COUNT(*) FROM orders WHERE order_code = ?', [
+          code,
+        ]),
+      );
       if (exists == 0) return code;
     }
     // Fallback with microsecond timestamp
@@ -74,8 +92,10 @@ class OrderRepository {
 
   // ── Order history ──────────────────────────────────────────────────────
 
-  Future<List<OrderModel>> getOrdersByCustomer(int customerId,
-      {String? status}) async {
+  Future<List<OrderModel>> getOrdersByCustomer(
+    int customerId, {
+    String? status,
+  }) async {
     final db = await _db.db;
     String where = 'customer_id = ?';
     final args = <dynamic>[customerId];
@@ -92,17 +112,24 @@ class OrderRepository {
         args.add(status);
       }
     }
-    final rows = await db.query('orders',
-        where: where, whereArgs: args, orderBy: 'created_at DESC');
+    final rows = await db.query(
+      'orders',
+      where: where,
+      whereArgs: args,
+      orderBy: 'created_at DESC',
+    );
     return rows.map((r) => OrderModel.fromMap(r)).toList();
   }
 
   Future<Map<String, int>> getOrderCountByStatus(int customerId) async {
     final db = await _db.db;
-    final rows = await db.rawQuery('''
+    final rows = await db.rawQuery(
+      '''
       SELECT order_status, COUNT(*) as cnt FROM orders
       WHERE customer_id = ? GROUP BY order_status
-    ''', [customerId]);
+    ''',
+      [customerId],
+    );
     final map = <String, int>{};
     for (final r in rows) {
       map[r['order_status'] as String] = r['cnt'] as int;
@@ -127,10 +154,13 @@ class OrderRepository {
     if (order == null) return null;
     final items = await getOrderItemDetails(orderId);
     final db = await _db.db;
-    final pRows = await db.query('payments',
-        where: 'order_id = ?', whereArgs: [orderId], limit: 1);
-    final payment =
-        pRows.isNotEmpty ? PaymentModel.fromMap(pRows.first) : null;
+    final pRows = await db.query(
+      'payments',
+      where: 'order_id = ?',
+      whereArgs: [orderId],
+      limit: 1,
+    );
+    final payment = pRows.isNotEmpty ? PaymentModel.fromMap(pRows.first) : null;
     return OrderDetailModel(order: order, items: items, payment: payment);
   }
 
@@ -143,9 +173,12 @@ class OrderRepository {
     required Transaction txn,
   }) async {
     // Verify ownership + status
-    final rows = await txn.query('orders',
-        where: 'id = ? AND customer_id = ?',
-        whereArgs: [orderId, customerId], limit: 1);
+    final rows = await txn.query(
+      'orders',
+      where: 'id = ? AND customer_id = ?',
+      whereArgs: [orderId, customerId],
+      limit: 1,
+    );
     if (rows.isEmpty) return false;
 
     final order = OrderModel.fromMap(rows.first);
@@ -154,15 +187,24 @@ class OrderRepository {
     final now = DateTime.now().toUtc().toIso8601String();
 
     // Update order
-    await txn.update('orders', {
-      'order_status': OrderStatus.cancelled,
-      'cancel_reason': reason?.trim().isEmpty == true ? null : reason?.trim(),
-      'cancelled_at': now,
-    }, where: 'id = ?', whereArgs: [orderId]);
+    await txn.update(
+      'orders',
+      {
+        'order_status': OrderStatus.cancelled,
+        'cancel_reason': reason?.trim().isEmpty == true ? null : reason?.trim(),
+        'cancelled_at': now,
+      },
+      where: 'id = ?',
+      whereArgs: [orderId],
+    );
 
     // Handle payment
-    final pRows = await txn.query('payments',
-        where: 'order_id = ?', whereArgs: [orderId], limit: 1);
+    final pRows = await txn.query(
+      'payments',
+      where: 'order_id = ?',
+      whereArgs: [orderId],
+      limit: 1,
+    );
     if (pRows.isNotEmpty) {
       final pStatus = pRows.first['status'] as String;
       String newPStatus;
@@ -171,10 +213,18 @@ class OrderRepository {
       } else {
         newPStatus = PaymentStatus.failed;
       }
-      await txn.update('payments', {'status': newPStatus},
-          where: 'order_id = ?', whereArgs: [orderId]);
-      await txn.update('orders', {'payment_status': newPStatus},
-          where: 'id = ?', whereArgs: [orderId]);
+      await txn.update(
+        'payments',
+        {'status': newPStatus},
+        where: 'order_id = ?',
+        whereArgs: [orderId],
+      );
+      await txn.update(
+        'orders',
+        {'payment_status': newPStatus},
+        where: 'id = ?',
+        whereArgs: [orderId],
+      );
     }
 
     // Restore voucher usage
@@ -196,11 +246,17 @@ class OrderRepository {
     return await db.insert('orders', order.toMap());
   }
 
-  Future<int> insertItem(OrderItemModel item, {required Transaction txn}) async {
+  Future<int> insertItem(
+    OrderItemModel item, {
+    required Transaction txn,
+  }) async {
     return await txn.insert('order_items', item.toMap());
   }
 
-  Future<void> insertItemTopping(OrderItemToppingModel topping, {required Transaction txn}) async {
+  Future<void> insertItemTopping(
+    OrderItemToppingModel topping, {
+    required Transaction txn,
+  }) async {
     await txn.insert('order_item_toppings', topping.toMap());
   }
 }

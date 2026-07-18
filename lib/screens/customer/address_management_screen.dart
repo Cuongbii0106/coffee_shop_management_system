@@ -39,7 +39,10 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
       if (cid == null) {
         if (mounted) {
           Navigator.pushNamedAndRemoveUntil(
-              context, '/login', (route) => false);
+            context,
+            '/login',
+            (route) => false,
+          );
         }
         return;
       }
@@ -103,19 +106,27 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                   color: AppColors.destructive.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.delete_outline,
-                    color: AppColors.destructive, size: 28),
+                child: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.destructive,
+                  size: 28,
+                ),
               ),
               const SizedBox(height: 16),
-              Text('Delete Address',
-                  style: AppTextStyles.sectionTitle.copyWith(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                'Delete Address',
+                style: AppTextStyles.sectionTitle.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 8),
               Text(
                 'Are you sure you want to delete this address?',
                 textAlign: TextAlign.center,
-                style: AppTextStyles.bodyMedium
-                    .copyWith(color: AppColors.textMuted),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textMuted,
+                ),
               ),
               const SizedBox(height: 24),
               Row(
@@ -129,11 +140,15 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                           foregroundColor: AppColors.text,
                           side: const BorderSide(color: AppColors.muted),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
-                        child: Text('Cancel',
-                            style: AppTextStyles.labelMedium
-                                .copyWith(fontWeight: FontWeight.w600)),
+                        child: Text(
+                          'Cancel',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -145,15 +160,13 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                         onPressed: () async {
                           Navigator.pop(ctx);
                           try {
-                            await _addressRepo.delete(
-                                address.id!, _cid!);
+                            await _addressRepo.delete(address.id!, _cid!);
                             await _loadAddresses();
                           } catch (e) {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content:
-                                      Text('Failed to delete address.'),
+                                  content: Text('Failed to delete address.'),
                                   behavior: SnackBarBehavior.floating,
                                 ),
                               );
@@ -165,11 +178,16 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                           foregroundColor: AppColors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
-                        child: Text('Delete',
-                            style: AppTextStyles.button.copyWith(
-                                color: AppColors.white, fontSize: 15)),
+                        child: Text(
+                          'Delete',
+                          style: AppTextStyles.button.copyWith(
+                            color: AppColors.white,
+                            fontSize: 15,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -183,14 +201,16 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
   }
 
   void _showAddressSheet({CustomerAddressModel? existing}) {
-    final nameController =
-        TextEditingController(text: existing?.recipientName ?? '');
-    final phoneController =
-        TextEditingController(text: existing?.phone ?? '');
-    final addressController =
-        TextEditingController(text: existing?.addressLine ?? '');
-    final noteController =
-        TextEditingController(text: existing?.deliveryNote ?? '');
+    final nameController = TextEditingController(
+      text: existing?.recipientName ?? '',
+    );
+    final phoneController = TextEditingController(text: existing?.phone ?? '');
+    final addressController = TextEditingController(
+      text: existing?.addressLine ?? '',
+    );
+    final noteController = TextEditingController(
+      text: existing?.deliveryNote ?? '',
+    );
     final formKey = GlobalKey<FormState>();
     bool isSaving = false;
 
@@ -209,7 +229,11 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
           ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-                24, 20, 24, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+              24,
+              20,
+              24,
+              20 + MediaQuery.of(ctx).viewInsets.bottom,
+            ),
             child: SingleChildScrollView(
               child: Form(
                 key: formKey,
@@ -231,38 +255,50 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                     Text(
                       existing != null ? 'Edit Address' : 'Add New Address',
                       style: AppTextStyles.sectionTitle.copyWith(
-                          fontSize: 20, fontWeight: FontWeight.bold),
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 24),
                     _buildSheetField(
-                        'Recipient Name', 'Enter name', nameController,
-                        Icons.person_outline,
-                        (v) => v?.trim().isEmpty == true
-                            ? 'Required'
-                            : null),
+                      'Recipient Name',
+                      'Enter name',
+                      nameController,
+                      Icons.person_outline,
+                      (v) => v?.trim().isEmpty == true ? 'Required' : null,
+                    ),
                     const SizedBox(height: 16),
                     _buildSheetField(
-                        'Phone Number', 'Enter phone', phoneController,
-                        Icons.phone_outlined, (v) {
-                      if (v?.trim().isEmpty == true) return 'Required';
-                      if (!RegExp(r'^\+?\d{7,15}$').hasMatch(v!.trim())) {
-                        return 'Invalid phone';
-                      }
-                      return null;
-                    }),
-                    const SizedBox(height: 16),
-                    _buildSheetField('Address', 'Enter full address',
-                        addressController, Icons.location_on_outlined,
-                        (v) => v?.trim().isEmpty == true ? 'Required' : null,
-                        maxLines: 2),
+                      'Phone Number',
+                      'Enter phone',
+                      phoneController,
+                      Icons.phone_outlined,
+                      (v) {
+                        if (v?.trim().isEmpty == true) return 'Required';
+                        if (!RegExp(r'^\+?\d{7,15}$').hasMatch(v!.trim())) {
+                          return 'Invalid phone';
+                        }
+                        return null;
+                      },
+                    ),
                     const SizedBox(height: 16),
                     _buildSheetField(
-                        'Delivery Note (optional)',
-                        'E.g. Leave at the door',
-                        noteController,
-                        Icons.note_outlined,
-                        null,
-                        maxLines: 2),
+                      'Address',
+                      'Enter full address',
+                      addressController,
+                      Icons.location_on_outlined,
+                      (v) => v?.trim().isEmpty == true ? 'Required' : null,
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildSheetField(
+                      'Delivery Note (optional)',
+                      'E.g. Leave at the door',
+                      noteController,
+                      Icons.note_outlined,
+                      null,
+                      maxLines: 2,
+                    ),
                     const SizedBox(height: 28),
                     SizedBox(
                       width: double.infinity,
@@ -276,16 +312,15 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                                 try {
                                   final name = nameController.text.trim();
                                   final phone = phoneController.text.trim();
-                                  final address =
-                                      addressController.text.trim();
+                                  final address = addressController.text.trim();
                                   if (existing != null) {
                                     await _addressRepo.update(
                                       existing.copyWith(
                                         recipientName: name,
                                         phone: phone,
                                         addressLine: address,
-                                        deliveryNote: noteController
-                                                .text.trim().isEmpty
+                                        deliveryNote:
+                                            noteController.text.trim().isEmpty
                                             ? null
                                             : noteController.text.trim(),
                                       ),
@@ -297,8 +332,8 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                                         recipientName: name,
                                         phone: phone,
                                         addressLine: address,
-                                        deliveryNote: noteController
-                                                .text.trim().isEmpty
+                                        deliveryNote:
+                                            noteController.text.trim().isEmpty
                                             ? null
                                             : noteController.text.trim(),
                                         createdAt: DateTime.now()
@@ -318,7 +353,8 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                                     ScaffoldMessenger.of(ctx).showSnackBar(
                                       const SnackBar(
                                         content: Text(
-                                            'Failed to save address.'),
+                                          'Failed to save address.',
+                                        ),
                                         behavior: SnackBarBehavior.floating,
                                       ),
                                     );
@@ -328,8 +364,9 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: AppColors.white,
-                          disabledBackgroundColor:
-                              AppColors.primary.withValues(alpha: 0.6),
+                          disabledBackgroundColor: AppColors.primary.withValues(
+                            alpha: 0.6,
+                          ),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
@@ -342,7 +379,8 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.5,
                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                      AppColors.white),
+                                    AppColors.white,
+                                  ),
                                 ),
                               )
                             : Text(
@@ -350,7 +388,9 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                                     ? 'Save Changes'
                                     : 'Add Address',
                                 style: AppTextStyles.button.copyWith(
-                                    color: AppColors.white)),
+                                  color: AppColors.white,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -374,9 +414,12 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: AppTextStyles.labelMedium
-                .copyWith(fontWeight: FontWeight.w600)),
+        Text(
+          label,
+          style: AppTextStyles.labelMedium.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
@@ -393,8 +436,10 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
               hintStyle: AppTextStyles.inputHint,
               prefixIcon: Icon(icon, color: AppColors.textMuted, size: 22),
               border: InputBorder.none,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
             ),
           ),
         ),
@@ -411,50 +456,55 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _loadError != null
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.error_outline,
-                            size: 48, color: AppColors.destructive),
-                        const SizedBox(height: 16),
-                        Text(_loadError!,
-                            style: AppTextStyles.bodyMedium
-                                .copyWith(color: AppColors.destructive)),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _loadAddresses,
-                          child: const Text('Retry'),
-                        ),
-                      ],
+            ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 48,
+                      color: AppColors.destructive,
                     ),
-                  )
-                : Column(
-                    children: [
-                      Expanded(
-                        child: _addresses.isEmpty
-                            ? _buildEmpty()
-                            : SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(
-                                    24, 16, 24, 120),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    _buildHeader(),
-                                    const SizedBox(height: 24),
-                                    ..._addresses.map((addr) => Padding(
-                                          padding: const EdgeInsets.only(
-                                              bottom: 16),
-                                          child: _buildAddressCard(addr),
-                                        )),
-                                  ],
-                                ),
-                              ),
+                    const SizedBox(height: 16),
+                    Text(
+                      _loadError!,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.destructive,
                       ),
-                      _buildAddButton(),
-                    ],
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _loadAddresses,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              )
+            : Column(
+                children: [
+                  Expanded(
+                    child: _addresses.isEmpty
+                        ? _buildEmpty()
+                        : SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 120),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildHeader(),
+                                const SizedBox(height: 24),
+                                ..._addresses.map(
+                                  (addr) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: _buildAddressCard(addr),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                   ),
+                  _buildAddButton(),
+                ],
+              ),
       ),
     );
   }
@@ -473,19 +523,28 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
               color: AppColors.input,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.location_on_outlined,
-                color: AppColors.textMuted, size: 48),
+            child: const Icon(
+              Icons.location_on_outlined,
+              color: AppColors.textMuted,
+              size: 48,
+            ),
           ),
           const SizedBox(height: 24),
-          Text('No Addresses Yet',
-              style: AppTextStyles.sectionTitle.copyWith(
-                  fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(
+            'No Addresses Yet',
+            style: AppTextStyles.sectionTitle.copyWith(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
             'Add your first delivery address\nto get started.',
             textAlign: TextAlign.center,
-            style: AppTextStyles.bodyMedium
-                .copyWith(color: AppColors.textMuted, height: 1.4),
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textMuted,
+              height: 1.4,
+            ),
           ),
         ],
       ),
@@ -511,14 +570,21 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
                 ),
               ],
             ),
-            child: const Icon(Icons.arrow_back,
-                color: AppColors.text, size: 22),
+            child: const Icon(
+              Icons.arrow_back,
+              color: AppColors.text,
+              size: 22,
+            ),
           ),
         ),
         const SizedBox(width: 16),
-        Text('Delivery Addresses',
-            style: AppTextStyles.sectionTitle.copyWith(
-                fontSize: 20, fontWeight: FontWeight.bold)),
+        Text(
+          'Delivery Addresses',
+          style: AppTextStyles.sectionTitle.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       ],
     );
   }
@@ -548,38 +614,55 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.person_outline,
-                      color: AppColors.primary, size: 20),
+                  const Icon(
+                    Icons.person_outline,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
-                  Text(address.recipientName,
-                      style: AppTextStyles.labelLarge
-                          .copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    address.recipientName,
+                    style: AppTextStyles.labelLarge.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
               if (address.isDefault)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.accent.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text('Default',
-                      style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700)),
+                  child: Text(
+                    'Default',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(Icons.phone_outlined,
-                  color: AppColors.textMuted, size: 18),
+              const Icon(
+                Icons.phone_outlined,
+                color: AppColors.textMuted,
+                size: 18,
+              ),
               const SizedBox(width: 8),
-              Text(address.phone,
-                  style: AppTextStyles.bodyMedium
-                      .copyWith(color: AppColors.textMuted)),
+              Text(
+                address.phone,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -588,14 +671,20 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
             children: [
               const Padding(
                 padding: EdgeInsets.only(top: 2),
-                child: Icon(Icons.location_on_outlined,
-                    color: AppColors.textMuted, size: 18),
+                child: Icon(
+                  Icons.location_on_outlined,
+                  color: AppColors.textMuted,
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(address.addressLine,
-                    style: AppTextStyles.bodyMedium
-                        .copyWith(color: AppColors.text)),
+                child: Text(
+                  address.addressLine,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.text,
+                  ),
+                ),
               ),
             ],
           ),
@@ -603,41 +692,57 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(Icons.note_outlined,
-                    color: AppColors.textMuted, size: 18),
+                const Icon(
+                  Icons.note_outlined,
+                  color: AppColors.textMuted,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
-                Text(address.deliveryNote!,
-                    style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textMuted,
-                        fontStyle: FontStyle.italic)),
+                Text(
+                  address.deliveryNote!,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textMuted,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
               ],
             ),
           ],
           const SizedBox(height: 16),
           Row(
             children: [
-              _buildAddressAction(Icons.edit_outlined, 'Edit',
-                  () => _showAddressSheet(existing: address)),
+              _buildAddressAction(
+                Icons.edit_outlined,
+                'Edit',
+                () => _showAddressSheet(existing: address),
+              ),
               const SizedBox(width: 16),
               _buildAddressAction(
-                  Icons.delete_outlined, 'Delete',
-                  () => _onDelete(address),
-                  isDestructive: true),
+                Icons.delete_outlined,
+                'Delete',
+                () => _onDelete(address),
+                isDestructive: true,
+              ),
               const Spacer(),
               if (!address.isDefault)
                 GestureDetector(
                   onTap: () => _onSetDefault(address),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text('Set Default',
-                        style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700)),
+                    child: Text(
+                      'Set Default',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -647,25 +752,32 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
     );
   }
 
-  Widget _buildAddressAction(IconData icon, String label, VoidCallback onTap,
-      {bool isDestructive = false}) {
+  Widget _buildAddressAction(
+    IconData icon,
+    String label,
+    VoidCallback onTap, {
+    bool isDestructive = false,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon,
-              size: 16,
+          Icon(
+            icon,
+            size: 16,
+            color: isDestructive ? AppColors.destructive : AppColors.textMuted,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: AppTextStyles.bodySmall.copyWith(
               color: isDestructive
                   ? AppColors.destructive
-                  : AppColors.textMuted),
-          const SizedBox(width: 4),
-          Text(label,
-              style: AppTextStyles.bodySmall.copyWith(
-                  color: isDestructive
-                      ? AppColors.destructive
-                      : AppColors.textMuted,
-                  fontWeight: FontWeight.w600)),
+                  : AppColors.textMuted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -674,7 +786,11 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
   Widget _buildAddButton() {
     return Container(
       padding: EdgeInsets.fromLTRB(
-          24, 16, 24, 16 + MediaQuery.of(context).padding.bottom),
+        24,
+        16,
+        24,
+        16 + MediaQuery.of(context).padding.bottom,
+      ),
       decoration: BoxDecoration(
         color: AppColors.card,
         boxShadow: [
@@ -693,9 +809,10 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
           child: ElevatedButton.icon(
             onPressed: () => _showAddressSheet(),
             icon: const Icon(Icons.add, size: 22),
-            label: Text('Add New Address',
-                style: AppTextStyles.button
-                    .copyWith(color: AppColors.white)),
+            label: Text(
+              'Add New Address',
+              style: AppTextStyles.button.copyWith(color: AppColors.white),
+            ),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.white,

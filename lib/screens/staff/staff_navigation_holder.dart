@@ -27,10 +27,7 @@ class _StaffNavigationHolderState extends State<StaffNavigationHolder> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
+      body: IndexedStack(index: _currentIndex, children: _screens),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: AppColors.white,
@@ -61,7 +58,12 @@ class _StaffNavigationHolderState extends State<StaffNavigationHolder> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, String label, {int? badgeCount}) {
+  Widget _buildNavItem(
+    int index,
+    IconData icon,
+    String label, {
+    int? badgeCount,
+  }) {
     final isSelected = _currentIndex == index;
     final color = isSelected ? AppColors.primary : AppColors.textMuted;
 

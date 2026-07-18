@@ -11,31 +11,42 @@ class NotificationProvider extends ChangeNotifier {
   String? _error;
   int? _customerId;
 
-  List<NotificationModel> get notifications => List.unmodifiable(_notifications);
+  List<NotificationModel> get notifications =>
+      List.unmodifiable(_notifications);
   int get unreadCount => _unreadCount;
   bool get isLoading => _isLoading;
   String? get error => _error;
 
   Future<void> initForCustomer(int? cid) async {
     _customerId = cid;
-    if (cid == null) { reset(); return; }
+    if (cid == null) {
+      reset();
+      return;
+    }
     await loadAll();
   }
 
   Future<void> loadAll() async {
     if (_customerId == null) return;
-    _isLoading = true; notifyListeners();
+    _isLoading = true;
+    notifyListeners();
     try {
       _notifications = await _repo.getForCustomer(_customerId!);
       _unreadCount = await _repo.getUnreadCount(_customerId!);
       _error = null;
-    } catch (e) { _error = 'Failed to load notifications.'; }
-    _isLoading = false; notifyListeners();
+    } catch (e) {
+      _error = 'Failed to load notifications.';
+    }
+    _isLoading = false;
+    notifyListeners();
   }
 
   Future<void> refreshUnreadCount() async {
     if (_customerId == null) return;
-    try { _unreadCount = await _repo.getUnreadCount(_customerId!); notifyListeners(); } catch (_) {}
+    try {
+      _unreadCount = await _repo.getUnreadCount(_customerId!);
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> markAsRead(int id) async {
@@ -53,8 +64,11 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   void reset() {
-    _notifications = []; _unreadCount = 0;
-    _isLoading = false; _error = null; _customerId = null;
+    _notifications = [];
+    _unreadCount = 0;
+    _isLoading = false;
+    _error = null;
+    _customerId = null;
     notifyListeners();
   }
 }

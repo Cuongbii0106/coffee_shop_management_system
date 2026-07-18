@@ -23,14 +23,21 @@ class ReviewProvider extends ChangeNotifier {
   Set<int> get reviewedProductIds => Set.unmodifiable(_reviewedProductIds);
   ProductRatingSummaryModel? get ratingSummary => _ratingSummary;
 
-  Future<void> loadReviewState(int customerId, int orderId, int productId) async {
+  Future<void> loadReviewState(
+    int customerId,
+    int orderId,
+    int productId,
+  ) async {
     _customerId = customerId;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
     try {
-      _existingFeedback =
-          await _feedbackRepo.getFeedback(customerId, orderId, productId);
+      _existingFeedback = await _feedbackRepo.getFeedback(
+        customerId,
+        orderId,
+        productId,
+      );
     } catch (e) {
       _errorMessage = 'Failed to load review.';
     } finally {
@@ -42,8 +49,10 @@ class ReviewProvider extends ChangeNotifier {
   Future<void> loadReviewedProducts(int customerId, int orderId) async {
     _customerId = customerId;
     try {
-      _reviewedProductIds =
-          await _feedbackRepo.getReviewedProductIds(customerId, orderId);
+      _reviewedProductIds = await _feedbackRepo.getReviewedProductIds(
+        customerId,
+        orderId,
+      );
       notifyListeners();
     } catch (_) {}
   }
@@ -66,15 +75,17 @@ class ReviewProvider extends ChangeNotifier {
         rating: rating,
         comment: comment,
       );
-      _existingFeedback =
-          await _feedbackRepo.getFeedback(_customerId!, orderId, productId);
+      _existingFeedback = await _feedbackRepo.getFeedback(
+        _customerId!,
+        orderId,
+        productId,
+      );
       _reviewedProductIds.add(productId);
       _isSubmitting = false;
       notifyListeners();
       return true;
     } catch (e) {
-      _errorMessage =
-          e.toString().replaceFirst('Exception: ', '');
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
       _isSubmitting = false;
       notifyListeners();
       return false;

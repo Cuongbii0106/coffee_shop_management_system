@@ -77,8 +77,10 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     if (keyword.isEmpty) return;
     setState(() => _isSearching = true);
     try {
-      final results = await _productRepo.searchProducts(keyword,
-          categoryId: _selectedCategoryId);
+      final results = await _productRepo.searchProducts(
+        keyword,
+        categoryId: _selectedCategoryId,
+      );
       if (mounted) {
         setState(() {
           _results = results;
@@ -176,8 +178,11 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                   ),
                 ],
               ),
-              child: const Icon(Icons.arrow_back,
-                  color: AppColors.text, size: 22),
+              child: const Icon(
+                Icons.arrow_back,
+                color: AppColors.text,
+                size: 22,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -197,18 +202,26 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                 decoration: InputDecoration(
                   hintText: 'Search drinks, pastries...',
                   hintStyle: AppTextStyles.inputHint,
-                  prefixIcon: const Icon(Icons.search,
-                      color: AppColors.textMuted, size: 22),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: AppColors.textMuted,
+                    size: 22,
+                  ),
                   suffixIcon: _query.isNotEmpty
                       ? GestureDetector(
                           onTap: _onClearSearch,
-                          child: const Icon(Icons.close,
-                              color: AppColors.textMuted, size: 20),
+                          child: const Icon(
+                            Icons.close,
+                            color: AppColors.textMuted,
+                            size: 20,
+                          ),
                         )
                       : null,
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 14),
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                 ),
               ),
             ),
@@ -236,8 +249,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
             onTap: () => _onFilterSelected(catId),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               decoration: BoxDecoration(
                 color: isSelected ? AppColors.primary : AppColors.card,
                 borderRadius: BorderRadius.circular(20),
@@ -246,12 +258,13 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                     : Border.all(color: AppColors.muted, width: 1),
               ),
               child: Center(
-                child: Text(filter,
-                    style: AppTextStyles.labelSmall.copyWith(
-                        color: isSelected
-                            ? AppColors.white
-                            : AppColors.primary,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  filter,
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: isSelected ? AppColors.white : AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           );
@@ -273,15 +286,23 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
               width: 100,
               height: 100,
               decoration: BoxDecoration(
-                  color: AppColors.input, shape: BoxShape.circle),
-              child: const Icon(Icons.search_off,
-                  color: AppColors.textMuted, size: 48),
+                color: AppColors.input,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.search_off,
+                color: AppColors.textMuted,
+                size: 48,
+              ),
             ),
             const SizedBox(height: 20),
-            Text('No products found matching your keyword.',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.bodyMedium
-                    .copyWith(color: AppColors.textMuted)),
+            Text(
+              'No products found matching your keyword.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
           ],
         ),
       );
@@ -296,14 +317,14 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
         childAspectRatio: 0.72,
       ),
       itemCount: _results.length,
-      itemBuilder: (context, index) =>
-          _buildProductCard(_results[index]),
+      itemBuilder: (context, index) => _buildProductCard(_results[index]),
     );
   }
 
   Widget _buildProductCard(ProductModel product) {
     final effPrice = product.effectivePrice;
-    final hasPromo = product.promotionalPrice != null &&
+    final hasPromo =
+        product.promotionalPrice != null &&
         product.promotionalPrice! < product.basePrice;
 
     return GestureDetector(
@@ -327,7 +348,8 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
               children: [
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(20)),
+                    top: Radius.circular(20),
+                  ),
                   child: Image.network(
                     product.imagePath ?? '',
                     height: 120,
@@ -338,8 +360,11 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                         height: 120,
                         width: double.infinity,
                         color: AppColors.muted,
-                        child: const Icon(Icons.coffee,
-                            size: 44, color: AppColors.textMuted),
+                        child: const Icon(
+                          Icons.coffee,
+                          size: 44,
+                          color: AppColors.textMuted,
+                        ),
                       );
                     },
                   ),
@@ -350,16 +375,21 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                     left: 8,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.accent,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Text('Best Seller',
-                          style: AppTextStyles.labelSmall.copyWith(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 10)),
+                      child: Text(
+                        'Best Seller',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -369,11 +399,15 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product.name,
-                      style: AppTextStyles.labelMedium.copyWith(
-                          fontWeight: FontWeight.w600, fontSize: 13),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    product.name,
+                    style: AppTextStyles.labelMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
@@ -391,8 +425,9 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                       Text(
                         '${(effPrice ~/ 1000)}k',
                         style: AppTextStyles.labelMedium.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700),
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
                   ),
@@ -416,28 +451,36 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Recent Searches',
-                    style: AppTextStyles.labelLarge
-                        .copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  'Recent Searches',
+                  style: AppTextStyles.labelLarge.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 GestureDetector(
                   onTap: _onClearRecent,
-                  child: Text('Clear All',
-                      style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.accent,
-                          fontWeight: FontWeight.w600)),
+                  child: Text(
+                    'Clear All',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            ..._recentSearches.map((s) => _buildSuggestionTile(
-                  s['keyword'] as String,
-                  Icons.history,
-                  onTap: () {
-                    final kw = s['keyword'] as String;
-                    _searchController.text = kw;
-                    _onSubmitSearch(kw);
-                  },
-                )),
+            ..._recentSearches.map(
+              (s) => _buildSuggestionTile(
+                s['keyword'] as String,
+                Icons.history,
+                onTap: () {
+                  final kw = s['keyword'] as String;
+                  _searchController.text = kw;
+                  _onSubmitSearch(kw);
+                },
+              ),
+            ),
             const SizedBox(height: 24),
           ],
           const SizedBox(height: 40),
@@ -446,8 +489,11 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     );
   }
 
-  Widget _buildSuggestionTile(String text, IconData icon,
-      {required VoidCallback onTap}) {
+  Widget _buildSuggestionTile(
+    String text,
+    IconData icon, {
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -458,12 +504,12 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
             Icon(icon, size: 20, color: AppColors.textMuted),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(text,
-                  style: AppTextStyles.bodyMedium
-                      .copyWith(color: AppColors.text)),
+              child: Text(
+                text,
+                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.text),
+              ),
             ),
-            const Icon(Icons.north_west,
-                size: 16, color: AppColors.textMuted),
+            const Icon(Icons.north_west, size: 16, color: AppColors.textMuted),
           ],
         ),
       ),

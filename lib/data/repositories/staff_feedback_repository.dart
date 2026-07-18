@@ -4,14 +4,22 @@ import '../../core/database/app_database.dart';
 class StaffFeedbackRepository {
   final AppDatabase _db = AppDatabase.instance;
 
-  Future<List<Map<String, dynamic>>> getAll({int? rating, String? keyword}) async {
+  Future<List<Map<String, dynamic>>> getAll({
+    int? rating,
+    String? keyword,
+  }) async {
     final db = await _db.db;
     final conds = <String>[];
     final args = <dynamic>[];
-    if (rating != null) { conds.add('f.rating = ?'); args.add(rating); }
+    if (rating != null) {
+      conds.add('f.rating = ?');
+      args.add(rating);
+    }
     if (keyword != null && keyword.trim().isNotEmpty) {
       final k = '%${keyword.trim()}%';
-      conds.add('(c2.full_name LIKE ? OR COALESCE(p.name, oi.product_name) LIKE ? OR o.order_code LIKE ? OR f.comment LIKE ?)');
+      conds.add(
+        '(c2.full_name LIKE ? OR COALESCE(p.name, oi.product_name) LIKE ? OR o.order_code LIKE ? OR f.comment LIKE ?)',
+      );
       args.addAll([k, k, k, k]);
     }
     final where = conds.isEmpty ? '' : 'WHERE ${conds.join(' AND ')}';
@@ -30,8 +38,12 @@ class StaffFeedbackRepository {
 
   Future<Map<String, dynamic>> getRatingSummary() async {
     final db = await _db.db;
-    final avg = Sqflite.firstIntValue(await db.rawQuery('SELECT AVG(CAST(rating AS REAL)) FROM feedbacks'));
-    final count = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM feedbacks'));
+    final avg = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT AVG(CAST(rating AS REAL)) FROM feedbacks'),
+    );
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM feedbacks'),
+    );
     return {'average': avg ?? 0, 'totalCount': count ?? 0};
   }
 }

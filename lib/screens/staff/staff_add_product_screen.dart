@@ -21,7 +21,9 @@ class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
   final _promoCtrl = TextEditingController();
   int? _selectedCatId;
   bool _featured = false, _bestseller = false;
-  List<Map<String, String>> _sizes = [{'name': 'M', 'price': '0'}];
+  List<Map<String, String>> _sizes = [
+    {'name': 'M', 'price': '0'},
+  ];
   List<int> _selectedToppingIds = [];
 
   @override
@@ -35,34 +37,57 @@ class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
 
   @override
   void dispose() {
-    _nameCtrl.dispose(); _descCtrl.dispose(); _imgCtrl.dispose();
-    _priceCtrl.dispose(); _promoCtrl.dispose(); super.dispose();
+    _nameCtrl.dispose();
+    _descCtrl.dispose();
+    _imgCtrl.dispose();
+    _priceCtrl.dispose();
+    _promoCtrl.dispose();
+    super.dispose();
   }
 
   void _addSize() => setState(() => _sizes.add({'name': '', 'price': '0'}));
-  void _removeSize(int i) => setState(() { if (_sizes.length > 1) _sizes.removeAt(i); });
+  void _removeSize(int i) => setState(() {
+    if (_sizes.length > 1) _sizes.removeAt(i);
+  });
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final base = int.tryParse(_priceCtrl.text.trim()) ?? 0;
-    final promo = _promoCtrl.text.trim().isEmpty ? null : int.tryParse(_promoCtrl.text.trim());
+    final promo = _promoCtrl.text.trim().isEmpty
+        ? null
+        : int.tryParse(_promoCtrl.text.trim());
     final sizes = _sizes.where((s) => s['name']!.trim().isNotEmpty).toList();
-    if (sizes.isEmpty) { _showError('At least one size is required.'); return; }
+    if (sizes.isEmpty) {
+      _showError('At least one size is required.');
+      return;
+    }
 
     final p = context.read<StaffMenuProvider>();
     final id = await p.createProduct(
-      name: _nameCtrl.text.trim(), desc: _descCtrl.text.trim(), img: _imgCtrl.text.trim(),
-      catId: _selectedCatId!, base: base, promo: promo, best: _bestseller, feat: _featured,
-      sizes: sizes, toppings: _selectedToppingIds,
+      name: _nameCtrl.text.trim(),
+      desc: _descCtrl.text.trim(),
+      img: _imgCtrl.text.trim(),
+      catId: _selectedCatId!,
+      base: base,
+      promo: promo,
+      best: _bestseller,
+      feat: _featured,
+      sizes: sizes,
+      toppings: _selectedToppingIds,
     );
     if (mounted) {
-      if (id != null) { Navigator.pop(context, true); }
-      else { _showError(p.error ?? 'Failed to create product.'); }
+      if (id != null) {
+        Navigator.pop(context, true);
+      } else {
+        _showError(p.error ?? 'Failed to create product.');
+      }
     }
   }
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+    );
   }
 
   @override
@@ -70,73 +95,186 @@ class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
     final p = context.watch<StaffMenuProvider>();
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text('Add Product', style: AppTextStyles.sectionTitle)),
+      appBar: AppBar(
+        title: Text('Add Product', style: AppTextStyles.sectionTitle),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
-        child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _field('Product Name', _nameCtrl, validator: (v) => v?.trim().isEmpty == true ? 'Required' : null),
-          const SizedBox(height: 12),
-          _field('Description (optional)', _descCtrl, maxLines: 3),
-          const SizedBox(height: 12),
-          _field('Image URL (optional)', _imgCtrl),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
-            value: _selectedCatId,
-            decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
-            items: p.categories.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
-            onChanged: (v) => _selectedCatId = v,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _field(
+                'Product Name',
+                _nameCtrl,
+                validator: (v) => v?.trim().isEmpty == true ? 'Required' : null,
+              ),
+              const SizedBox(height: 12),
+              _field('Description (optional)', _descCtrl, maxLines: 3),
+              const SizedBox(height: 12),
+              _field('Image URL (optional)', _imgCtrl),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                value: _selectedCatId,
+                decoration: const InputDecoration(
+                  labelText: 'Category',
+                  border: OutlineInputBorder(),
+                ),
+                items: p.categories
+                    .map(
+                      (c) => DropdownMenuItem(value: c.id, child: Text(c.name)),
+                    )
+                    .toList(),
+                onChanged: (v) => _selectedCatId = v,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _field(
+                      'Base Price (VND)',
+                      _priceCtrl,
+                      keyboardType: TextInputType.number,
+                      validator: (v) {
+                        final n = int.tryParse(v?.trim() ?? '');
+                        return (n == null || n <= 0) ? 'Invalid' : null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _field(
+                      'Promo Price (optional)',
+                      _promoCtrl,
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SwitchListTile(
+                title: const Text('Featured'),
+                value: _featured,
+                onChanged: (v) => setState(() => _featured = v),
+              ),
+              SwitchListTile(
+                title: const Text('Best Seller'),
+                value: _bestseller,
+                onChanged: (v) => setState(() => _bestseller = v),
+              ),
+              const SizedBox(height: 12),
+              Text('Sizes', style: AppTextStyles.labelLarge),
+              ..._sizes.asMap().entries.map(
+                (e) => Row(
+                  children: [
+                    SizedBox(
+                      width: 80,
+                      child: TextField(
+                        controller: TextEditingController(
+                          text: e.value['name'],
+                        ),
+                        onChanged: (v) => _sizes[e.key] = {
+                          'name': v,
+                          'price': e.value['price']!,
+                        },
+                        decoration: const InputDecoration(labelText: 'Name'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 100,
+                      child: TextField(
+                        controller: TextEditingController(
+                          text: e.value['price'],
+                        ),
+                        keyboardType: TextInputType.number,
+                        onChanged: (v) => _sizes[e.key] = {
+                          'name': e.value['name']!,
+                          'price': v,
+                        },
+                        decoration: const InputDecoration(
+                          labelText: 'Extra Price',
+                        ),
+                      ),
+                    ),
+                    if (_sizes.length > 1)
+                      IconButton(
+                        icon: const Icon(Icons.remove),
+                        onPressed: () => _removeSize(e.key),
+                      ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _addSize,
+                icon: const Icon(Icons.add),
+                label: const Text('Add Size'),
+              ),
+              const SizedBox(height: 12),
+              Text('Toppings', style: AppTextStyles.labelLarge),
+              if (p.allToppings.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  children: p.allToppings
+                      .map(
+                        (t) => FilterChip(
+                          label: Text(t.name),
+                          selected: _selectedToppingIds.contains(t.id),
+                          onSelected: (sel) => setState(() {
+                            if (sel) {
+                              _selectedToppingIds.add(t.id!);
+                            } else {
+                              _selectedToppingIds.remove(t.id);
+                            }
+                          }),
+                        ),
+                      )
+                      .toList(),
+                ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: p.isSaving ? null : _save,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    disabledBackgroundColor: AppColors.primary.withValues(
+                      alpha: 0.6,
+                    ),
+                  ),
+                  child: p.isSaving
+                      ? const CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.white,
+                        )
+                      : const Text('Save Product'),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: _field('Base Price (VND)', _priceCtrl, keyboardType: TextInputType.number, validator: (v) {
-              final n = int.tryParse(v?.trim() ?? ''); return (n == null || n <= 0) ? 'Invalid' : null;
-            })),
-            const SizedBox(width: 12),
-            Expanded(child: _field('Promo Price (optional)', _promoCtrl, keyboardType: TextInputType.number)),
-          ]),
-          const SizedBox(height: 16),
-          SwitchListTile(title: const Text('Featured'), value: _featured, onChanged: (v) => setState(() => _featured = v)),
-          SwitchListTile(title: const Text('Best Seller'), value: _bestseller, onChanged: (v) => setState(() => _bestseller = v)),
-          const SizedBox(height: 12),
-          Text('Sizes', style: AppTextStyles.labelLarge),
-          ..._sizes.asMap().entries.map((e) => Row(children: [
-            SizedBox(width: 80, child: TextField(controller: TextEditingController(text: e.value['name']),
-                onChanged: (v) => _sizes[e.key] = {'name': v, 'price': e.value['price']!},
-                decoration: const InputDecoration(labelText: 'Name'))),
-            const SizedBox(width: 8),
-            SizedBox(width: 100, child: TextField(controller: TextEditingController(text: e.value['price']),
-                keyboardType: TextInputType.number,
-                onChanged: (v) => _sizes[e.key] = {'name': e.value['name']!, 'price': v},
-                decoration: const InputDecoration(labelText: 'Extra Price'))),
-            if (_sizes.length > 1) IconButton(icon: const Icon(Icons.remove), onPressed: () => _removeSize(e.key)),
-          ])),
-          TextButton.icon(onPressed: _addSize, icon: const Icon(Icons.add), label: const Text('Add Size')),
-          const SizedBox(height: 12),
-          Text('Toppings', style: AppTextStyles.labelLarge),
-          if (p.allToppings.isNotEmpty)
-            Wrap(spacing: 8, children: p.allToppings.map((t) => FilterChip(
-              label: Text(t.name),
-              selected: _selectedToppingIds.contains(t.id),
-              onSelected: (sel) => setState(() {
-                if (sel) { _selectedToppingIds.add(t.id!); }
-                else { _selectedToppingIds.remove(t.id); }
-              }),
-            )).toList()),
-          const SizedBox(height: 24),
-          SizedBox(width: double.infinity, height: 52,
-            child: ElevatedButton(
-              onPressed: p.isSaving ? null : _save,
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary,
-                  disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6)),
-              child: p.isSaving ? const CircularProgressIndicator(strokeWidth: 2, color: AppColors.white) : const Text('Save Product'),
-            )),
-        ])),
+        ),
       ),
     );
   }
 
-  Widget _field(String label, TextEditingController ctrl, {int maxLines = 1, TextInputType? keyboardType, String? Function(String?)? validator}) {
-    return TextFormField(controller: ctrl, maxLines: maxLines, keyboardType: keyboardType, validator: validator,
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()));
+  Widget _field(
+    String label,
+    TextEditingController ctrl, {
+    int maxLines = 1,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: ctrl,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+    );
   }
 }

@@ -4,12 +4,14 @@ import '../data/models/customer_address_model.dart';
 import '../data/models/promotion_model.dart';
 import '../data/repositories/address_repository.dart';
 import '../data/repositories/cart_repository.dart';
-import '../domain/services/checkout_service.dart' as checkout;
+import '../data/repositories/system_settings_repository.dart';
+import '../domain/services/checkout_service.dart';
 
 class CheckoutProvider extends ChangeNotifier {
   final CartRepository _cartRepo = CartRepository();
   final AddressRepository _addressRepo = AddressRepository();
-  final checkout.CheckoutService _checkoutService = checkout.CheckoutService();
+  final CheckoutService _checkoutService = CheckoutService();
+  final SystemSettingsRepository _settingsRepo = SystemSettingsRepository();
 
   List<CartItemDetailModel> _cartItems = [];
   List<CustomerAddressModel> _addresses = [];
@@ -18,7 +20,7 @@ class CheckoutProvider extends ChangeNotifier {
   String _paymentMethod = 'cash';
   int _subtotal = 0;
   int _discountAmount = 0;
-  // deliveryFee is the top-level const from checkout_service.dart
+  int _deliveryFeeAmount = 15000;
   int _totalAmount = 0;
   bool _isLoading = false;
   bool _isSubmitting = false;
@@ -33,7 +35,7 @@ class CheckoutProvider extends ChangeNotifier {
   String get paymentMethod => _paymentMethod;
   int get subtotal => _subtotal;
   int get discountAmount => _discountAmount;
-  int get deliveryFeeAmount => checkout.deliveryFee;
+  int get deliveryFeeAmount => _deliveryFeeAmount;
   int get totalAmount => _totalAmount;
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
@@ -50,13 +52,17 @@ class CheckoutProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
+      final fee = await _settingsRepo.getInt('delivery_fee', fallback: 15000);
+      _deliveryFeeAmount = fee ?? 15000;
       _cartItems = await _cartRepo.getCartItemDetails(customerId);
       _addresses = await _addressRepo.getByCustomerId(customerId);
       _subtotal = await _cartRepo.getCartSubtotal(customerId);
       // Select default or first
       _selectedAddress = _addresses.isNotEmpty
-          ? (_addresses.firstWhere((a) => a.isDefault,
-                  orElse: () => _addresses.first))
+          ? (_addresses.firstWhere(
+              (a) => a.isDefault,
+              orElse: () => _addresses.first,
+            ))
           : null;
       _recalculate();
       _errorMessage = null;
@@ -101,7 +107,7 @@ class CheckoutProvider extends ChangeNotifier {
     } else {
       _discountAmount = 0;
     }
-    _totalAmount = _subtotal - _discountAmount + checkout.deliveryFee;
+    _totalAmount = _subtotal - _discountAmount + _deliveryFeeAmount;
     if (_totalAmount < 0) _totalAmount = 0;
   }
 
@@ -126,8 +132,7 @@ class CheckoutProvider extends ChangeNotifier {
       notifyListeners();
       return orderId;
     } catch (e) {
-      _errorMessage =
-          e.toString().replaceFirst('Exception: ', '');
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
       _isSubmitting = false;
       notifyListeners();
       return null;

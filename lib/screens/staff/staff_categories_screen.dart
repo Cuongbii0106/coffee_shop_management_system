@@ -29,28 +29,44 @@ class _StaffCategoriesScreenState extends State<StaffCategoriesScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text(existing != null ? 'Edit Category' : 'Add Category', style: AppTextStyles.sectionTitle),
-        content: Form(key: formKey, child: TextFormField(
-          controller: ctrl, autofocus: true,
-          decoration: const InputDecoration(labelText: 'Category Name'),
-          validator: (v) => v?.trim().isEmpty == true ? 'Required' : null,
-        )),
+        title: Text(
+          existing != null ? 'Edit Category' : 'Add Category',
+          style: AppTextStyles.sectionTitle,
+        ),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: ctrl,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Category Name'),
+            validator: (v) => v?.trim().isEmpty == true ? 'Required' : null,
+          ),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () async {
               if (!formKey.currentState!.validate()) return;
               final p = context.read<StaffMenuProvider>();
               bool ok;
               if (existing != null) {
-                ok = await p.updateCategory(existing.copyWith(name: ctrl.text.trim()));
+                ok = await p.updateCategory(
+                  existing.copyWith(name: ctrl.text.trim()),
+                );
               } else {
                 ok = await p.createCategory(ctrl.text.trim());
               }
               if (ctx.mounted) Navigator.pop(ctx);
               if (mounted && !ok) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(p.error ?? 'Failed.'), behavior: SnackBarBehavior.floating));
+                  SnackBar(
+                    content: Text(p.error ?? 'Failed.'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
@@ -66,7 +82,11 @@ class _StaffCategoriesScreenState extends State<StaffCategoriesScreen> {
     final ok = await p.changeCategoryStatus(cat.id!, newStatus);
     if (mounted && !ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(p.error ?? 'Failed.'), behavior: SnackBarBehavior.floating));
+        SnackBar(
+          content: Text(p.error ?? 'Failed.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -77,39 +97,70 @@ class _StaffCategoriesScreenState extends State<StaffCategoriesScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text('Categories', style: AppTextStyles.sectionTitle),
-        actions: [IconButton(icon: const Icon(Icons.add), onPressed: () => _showDialog())],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () => _showDialog(),
+          ),
+        ],
       ),
       body: p.isLoading
           ? const Center(child: CircularProgressIndicator())
           : p.categories.isEmpty
-              ? Center(child: Text('No categories.', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)))
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: p.categories.length,
-                  itemBuilder: (_, i) {
-                    final cat = p.categories[i];
-                    final isVisible = cat.status == 'visible';
-                    return Card(
-                      color: AppColors.card,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      child: ListTile(
-                        title: Text(cat.name, style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600)),
-                        subtitle: Text(cat.status, style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
-                        trailing: PopupMenuButton<String>(
-                          onSelected: (v) {
-                            if (v == 'edit') _showDialog(existing: cat);
-                            else _statusAction(cat, v == 'hide' ? 'hidden' : 'visible');
-                          },
-                          itemBuilder: (_) => [
-                            const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                            PopupMenuItem(value: isVisible ? 'hide' : 'show',
-                                child: Text(isVisible ? 'Hide' : 'Show')),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+          ? Center(
+              child: Text(
+                'No categories.',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textMuted,
                 ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: p.categories.length,
+              itemBuilder: (_, i) {
+                final cat = p.categories[i];
+                final isVisible = cat.status == 'visible';
+                return Card(
+                  color: AppColors.card,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: ListTile(
+                    title: Text(
+                      cat.name,
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      cat.status,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (v) {
+                        if (v == 'edit')
+                          _showDialog(existing: cat);
+                        else
+                          _statusAction(
+                            cat,
+                            v == 'hide' ? 'hidden' : 'visible',
+                          );
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                        PopupMenuItem(
+                          value: isVisible ? 'hide' : 'show',
+                          child: Text(isVisible ? 'Hide' : 'Show'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }

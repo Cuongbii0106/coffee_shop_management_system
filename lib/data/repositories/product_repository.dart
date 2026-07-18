@@ -53,21 +53,26 @@ class ProductRepository {
 
   Future<List<ProductModel>> getProductsByCategory(int categoryId) async {
     final db = await _db.db;
-    final rows = await db.rawQuery('''
+    final rows = await db.rawQuery(
+      '''
       SELECT p.* FROM products p
       JOIN categories c ON p.category_id = c.id
       WHERE p.category_id = ?
         AND p.availability_status NOT IN ('hidden', 'discontinued')
         AND c.status = 'visible'
       ORDER BY p.name ASC
-    ''', [categoryId]);
+    ''',
+      [categoryId],
+    );
     return rows.map((r) => ProductModel.fromMap(r)).toList();
   }
 
   // ── Search ─────────────────────────────────────────────────────────────
 
-  Future<List<ProductModel>> searchProducts(String keyword,
-      {int? categoryId}) async {
+  Future<List<ProductModel>> searchProducts(
+    String keyword, {
+    int? categoryId,
+  }) async {
     final db = await _db.db;
     final like = '%${keyword.trim()}%';
 
@@ -95,14 +100,17 @@ class ProductRepository {
 
   Future<ProductModel?> getProductById(int productId) async {
     final db = await _db.db;
-    final rows = await db.rawQuery('''
+    final rows = await db.rawQuery(
+      '''
       SELECT p.* FROM products p
       JOIN categories c ON p.category_id = c.id
       WHERE p.id = ?
         AND p.availability_status NOT IN ('hidden', 'discontinued')
         AND c.status = 'visible'
       LIMIT 1
-    ''', [productId]);
+    ''',
+      [productId],
+    );
     if (rows.isEmpty) return null;
     return ProductModel.fromMap(rows.first);
   }
@@ -117,7 +125,8 @@ class ProductRepository {
   Future<ProductDetailAggregate?> getProductDetail(int productId) async {
     final db = await _db.db;
 
-    final productRows = await db.rawQuery('''
+    final productRows = await db.rawQuery(
+      '''
       SELECT p.*, c.name as category_name
       FROM products p
       JOIN categories c ON p.category_id = c.id
@@ -125,7 +134,9 @@ class ProductRepository {
         AND p.availability_status NOT IN ('hidden', 'discontinued')
         AND c.status = 'visible'
       LIMIT 1
-    ''', [productId]);
+    ''',
+      [productId],
+    );
 
     if (productRows.isEmpty) return null;
 
@@ -138,17 +149,18 @@ class ProductRepository {
       whereArgs: [productId],
       orderBy: 'extra_price ASC',
     );
-    final sizes =
-        sizeRows.map((r) => ProductSizeModel.fromMap(r)).toList();
+    final sizes = sizeRows.map((r) => ProductSizeModel.fromMap(r)).toList();
 
-    final toppingRows = await db.rawQuery('''
+    final toppingRows = await db.rawQuery(
+      '''
       SELECT t.* FROM toppings t
       JOIN product_toppings pt ON t.id = pt.topping_id
       WHERE pt.product_id = ? AND t.is_available = 1
       ORDER BY t.name ASC
-    ''', [productId]);
-    final toppings =
-        toppingRows.map((r) => ToppingModel.fromMap(r)).toList();
+    ''',
+      [productId],
+    );
+    final toppings = toppingRows.map((r) => ToppingModel.fromMap(r)).toList();
 
     return ProductDetailAggregate(
       product: product,
@@ -173,11 +185,14 @@ class ProductRepository {
 
   Future<List<ToppingModel>> getAvailableToppings(int productId) async {
     final db = await _db.db;
-    final rows = await db.rawQuery('''
+    final rows = await db.rawQuery(
+      '''
       SELECT t.* FROM toppings t
       JOIN product_toppings pt ON t.id = pt.topping_id
       WHERE pt.product_id = ? AND t.is_available = 1
-    ''', [productId]);
+    ''',
+      [productId],
+    );
     return rows.map((r) => ToppingModel.fromMap(r)).toList();
   }
 }

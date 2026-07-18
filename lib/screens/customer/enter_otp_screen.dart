@@ -14,8 +14,10 @@ class EnterOtpScreen extends StatefulWidget {
 }
 
 class _EnterOtpScreenState extends State<EnterOtpScreen> {
-  final List<TextEditingController> _otpControllers =
-      List.generate(6, (_) => TextEditingController());
+  final List<TextEditingController> _otpControllers = List.generate(
+    6,
+    (_) => TextEditingController(),
+  );
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
   final AuthRepository _repo = AuthRepository();
 
@@ -70,8 +72,7 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
         timer.cancel();
         setState(() {
           _isExpired = true;
-          _errorMessage =
-              'OTP code has expired. Please request a new one.';
+          _errorMessage = 'OTP code has expired. Please request a new one.';
         });
       }
     });
@@ -115,17 +116,19 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
   Future<void> _onVerifyOtp() async {
     final rawOtp = _otpControllers.map((c) => c.text).join();
     if (rawOtp.length < 6) {
-      setState(
-          () => _errorMessage = 'Please enter the complete 6-digit code.');
+      setState(() => _errorMessage = 'Please enter the complete 6-digit code.');
       return;
     }
     if (_isExpired) {
-      setState(() =>
-          _errorMessage = 'OTP code has expired. Please request a new one.');
+      setState(
+        () => _errorMessage = 'OTP code has expired. Please request a new one.',
+      );
       return;
     }
     if (_customerId == null) {
-      setState(() => _errorMessage = 'Session error. Please go back and try again.');
+      setState(
+        () => _errorMessage = 'Session error. Please go back and try again.',
+      );
       return;
     }
 
@@ -145,8 +148,7 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
       if (otp == null) {
         setState(() {
           _isLoading = false;
-          _errorMessage =
-              'Invalid or expired verification code.';
+          _errorMessage = 'Invalid or expired verification code.';
         });
         return;
       }
@@ -165,8 +167,7 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
       } else {
         setState(() {
           _isLoading = false;
-          _errorMessage =
-              'Invalid or expired verification code.';
+          _errorMessage = 'Invalid or expired verification code.';
         });
       }
     } catch (e) {
@@ -205,7 +206,8 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
             builder: (ctx) => AlertDialog(
               backgroundColor: AppColors.card,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
+                borderRadius: BorderRadius.circular(20),
+              ),
               title: const Text('🔧 Demo OTP'),
               content: Text(
                 'OTP code: $rawOtp\n\nThis dialog only appears in debug mode.',
@@ -232,8 +234,9 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.success,
           margin: const EdgeInsets.all(16),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
     }
@@ -349,8 +352,10 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide:
-                    const BorderSide(color: AppColors.primary, width: 1.5),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 1.5,
+                ),
               ),
             ),
           ),
@@ -373,8 +378,9 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
           Expanded(
             child: Text(
               _errorMessage!,
-              style: AppTextStyles.bodySmall
-                  .copyWith(color: AppColors.destructive),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.destructive,
+              ),
             ),
           ),
         ],
@@ -442,8 +448,10 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
                 ),
               )
-            : Text('Verify OTP',
-                style: AppTextStyles.button.copyWith(color: AppColors.white)),
+            : Text(
+                'Verify OTP',
+                style: AppTextStyles.button.copyWith(color: AppColors.white),
+              ),
       ),
     );
   }
@@ -455,13 +463,11 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
         child: RichText(
           text: TextSpan(
             text: 'Didn\'t receive the code? ',
-            style: AppTextStyles.bodyMedium
-                .copyWith(color: AppColors.textMuted),
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textMuted,
+            ),
             children: [
-              TextSpan(
-                text: 'Resend code',
-                style: AppTextStyles.link,
-              ),
+              TextSpan(text: 'Resend code', style: AppTextStyles.link),
             ],
           ),
         ),

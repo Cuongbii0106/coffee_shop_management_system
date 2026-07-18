@@ -145,10 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  'BrewMate',
-                  style: AppTextStyles.brandTitle,
-                ),
+                Text('BrewMate', style: AppTextStyles.brandTitle),
                 const SizedBox(height: 4),
                 Text(
                   'Your Daily Brew Companion',
@@ -276,10 +273,7 @@ class _LoginScreenState extends State<LoginScreen> {
       alignment: Alignment.centerRight,
       child: GestureDetector(
         onTap: _onForgotPassword,
-        child: Text(
-          'Forgot password?',
-          style: AppTextStyles.link,
-        ),
+        child: Text('Forgot password?', style: AppTextStyles.link),
       ),
     );
   }
@@ -299,10 +293,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                 ),
               )
-            : Text(
-                'Login',
-                style: AppTextStyles.button,
-              ),
+            : Text('Login', style: AppTextStyles.button),
       ),
     );
   }
@@ -313,16 +304,11 @@ class _LoginScreenState extends State<LoginScreen> {
       children: [
         Text(
           "Don't have an account? ",
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: AppColors.textMuted,
-          ),
+          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
         ),
         GestureDetector(
           onTap: _onSignUp,
-          child: Text(
-            'Sign up',
-            style: AppTextStyles.link,
-          ),
+          child: Text('Sign up', style: AppTextStyles.link),
         ),
       ],
     );

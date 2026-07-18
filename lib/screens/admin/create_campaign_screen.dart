@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../data/models/campaign_model.dart';
+import '../../providers/admin_campaign_provider.dart';
+import '../../providers/auth_provider.dart';
 
 class CreateCampaignScreen extends StatefulWidget {
   const CreateCampaignScreen({super.key});
@@ -8,367 +14,264 @@ class CreateCampaignScreen extends StatefulWidget {
 }
 
 class _CreateCampaignScreenState extends State<CreateCampaignScreen> {
-  // Trạng thái lựa chọn cho Channel và Target Audience
-  String selectedChannel = "Push";
-  String selectedAudience = "All Users";
-  bool scheduleForLater = false;
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController(),
+      _titleCtrl = TextEditingController(),
+      _msgCtrl = TextEditingController();
+  String _channel = CampaignChannel.inApp,
+      _audience = CampaignAudience.allCustomers;
+  bool _scheduleMode = false;
+  DateTime _scheduledAt = DateTime.now().add(const Duration(hours: 1));
+  int? _editId;
+  bool _loaded = false;
 
-  // Controllers để lấy dữ liệu nhập vào
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _messageController = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final eid = context.read<AuthProvider>().currentEmployee?.id;
+      final args = ModalRoute.of(context)?.settings.arguments;
+      final editId = args is int ? args : null;
+      context.read<AdminCampaignProvider>().initForAdmin(eid!);
+      if (editId != null) {
+        _editId = editId;
+        // Load existing data from provider
+        final p = context.read<AdminCampaignProvider>();
+        final camp = p.campaigns.firstWhere(
+          (c) => c['id'] == editId,
+          orElse: () => <String, dynamic>{},
+        );
+        if (camp.isNotEmpty) {
+          _nameCtrl.text = camp['name'] ?? '';
+          _titleCtrl.text = camp['title'] ?? '';
+          _msgCtrl.text = camp['message'] ?? '';
+          _channel = camp['channel'] ?? CampaignChannel.inApp;
+          _audience = camp['audience'] ?? CampaignAudience.allCustomers;
+          if (camp['status'] == 'scheduled' && camp['scheduled_at'] != null) {
+            _scheduleMode = true;
+            _scheduledAt = DateTime.parse(camp['scheduled_at']);
+          }
+        }
+      }
+      setState(() => _loaded = true);
+    });
+  }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _titleController.dispose();
-    _messageController.dispose();
+    _nameCtrl.dispose();
+    _titleCtrl.dispose();
+    _msgCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _scheduledAt,
+      firstDate: DateTime.now().add(const Duration(minutes: 5)),
+      lastDate: DateTime(2030),
+    );
+    if (d != null) {
+      final t = TimeOfDay.fromDateTime(_scheduledAt);
+      setState(
+        () => _scheduledAt = DateTime(d.year, d.month, d.day, t.hour, t.minute),
+      );
+    }
+  }
+
+  Future<void> _save({bool sendNow = false}) async {
+    if (!_formKey.currentState!.validate()) return;
+    final p = context.read<AdminCampaignProvider>();
+    bool ok;
+    if (_editId != null) {
+      ok = await p.update(
+        id: _editId!,
+        name: _nameCtrl.text,
+        title: _titleCtrl.text,
+        message: _msgCtrl.text,
+        channel: _channel,
+        audience: _audience,
+      );
+    } else {
+      final id = await p.create(
+        name: _nameCtrl.text,
+        title: _titleCtrl.text,
+        message: _msgCtrl.text,
+        channel: _channel,
+        audience: _audience,
+        scheduledAt: _scheduleMode
+            ? _scheduledAt.toUtc().toIso8601String()
+            : null,
+        sendNow: sendNow,
+      );
+      ok = id != null;
+    }
+    if (mounted) {
+      if (ok) {
+        Navigator.pop(context, true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(p.error ?? 'Failed.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_loaded)
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    final p = context.watch<AdminCampaignProvider>();
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF6F0), // Nền kem nhạt chuẩn UI
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFAF6F0),
-        elevation: 0,
-        leadingWidth: 70,
-        // Nút back dạng tròn màu trắng ngà
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 16.0, top: 8.0, bottom: 8.0),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Color(0xFFF5EFE6),
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: Color(0xFF2D1500),
-                size: 18,
-              ),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ),
+        title: Text(
+          _editId != null ? 'Edit Campaign' : 'Create Campaign',
+          style: AppTextStyles.sectionTitle,
         ),
-        title: const Text(
-          "Create Campaign",
-          style: TextStyle(
-            color: Color(0xFF2D1500),
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-          ),
-        ),
-        centerTitle: false,
       ),
-      body: Column(
-        children: [
-          // Nội dung form dạng cuộn
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16.0),
-              children: [
-                // Khối 1: CAMPAIGN DETAILS
-                _buildFormSection(
-                  children: [
-                    _buildSectionHeader("CAMPAIGN DETAILS"),
-                    const SizedBox(height: 12),
-                    // Input Campaign Name
-                    _buildInputField(
-                      controller: _nameController,
-                      hintText: "Campaign Name",
-                      icon: Icons.electric_bolt_rounded,
-                    ),
-                    const SizedBox(height: 16),
-                    // Lựa chọn Channel
-                    const Text(
-                      "Channel",
-                      style: TextStyle(
-                        color: Color(0xFF2D1500),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        _buildChannelChip("Push", Icons.notifications_rounded),
-                        const SizedBox(width: 8),
-                        _buildChannelChip("Email", Icons.email_rounded),
-                        const SizedBox(width: 8),
-                        _buildChannelChip("SMS", Icons.chat_bubble_rounded),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    // Lựa chọn Target Audience
-                    const Text(
-                      "Target Audience",
-                      style: TextStyle(
-                        color: Color(0xFF2D1500),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        _buildAudienceChip("All Users"),
-                        const SizedBox(width: 8),
-                        _buildAudienceChip("Loyal Members"),
-                        const SizedBox(width: 8),
-                        _buildAudienceChip("New Users"),
-                      ],
-                    ),
-                  ],
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _f('Name', _nameCtrl),
+              const SizedBox(height: 12),
+              _f('Title', _titleCtrl),
+              const SizedBox(height: 12),
+              _f('Message', _msgCtrl, maxLines: 5),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _channel,
+                decoration: const InputDecoration(
+                  labelText: 'Channel',
+                  border: OutlineInputBorder(),
                 ),
-                const SizedBox(height: 16),
-
-                // Khối 2: MESSAGE CONTENT
-                _buildFormSection(
-                  children: [
-                    _buildSectionHeader("MESSAGE CONTENT"),
-                    const SizedBox(height: 12),
-                    // Input Message Title
-                    _buildInputField(
-                      controller: _titleController,
-                      hintText: "Message Title",
-                      icon: Icons.description_outlined,
-                    ),
-                    const SizedBox(height: 12),
-                    // Input Message Body (Nhiều dòng)
-                    _buildInputField(
-                      controller: _messageController,
-                      hintText: "Write your message here...",
-                      icon: Icons.chat_bubble_outline_rounded,
-                      maxLines: 4,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Khối 3: SCHEDULE
-                _buildFormSection(
-                  children: [
-                    _buildSectionHeader("SCHEDULE"),
-                    const SizedBox(height: 4),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        "Schedule for Later",
-                        style: TextStyle(
-                          color: Color(0xFF2D1500),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                      subtitle: const Text(
-                        "Send now if off",
-                        style: TextStyle(
-                          color: Color(0xFFA89280),
-                          fontSize: 13,
-                        ),
-                      ),
-                      value: scheduleForLater,
-                      activeThumbColor: Colors.white,
-                      activeTrackColor: const Color(0xFF5C3A21),
-                      inactiveTrackColor: const Color(0xFFEFEBE4),
-                      inactiveThumbColor: Colors.white,
-                      onChanged: (bool value) {
-                        setState(() {
-                          scheduleForLater = value;
-                        });
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
-            ),
-          ),
-
-          // Nút bấm Launch Campaign cố định ở đáy màn hình
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: ElevatedButton(
-                onPressed: () {
-                  if (_nameController.text.trim().isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Please enter a campaign name!'),
-                        backgroundColor: Colors.redAccent,
-                      ),
-                    );
-                    return;
-                  }
-                  
-                  final name = _nameController.text.trim();
-                  Navigator.pop(context);
-                  
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Campaign "$name" launched successfully!'),
-                      backgroundColor: const Color(0xFF5C3A21),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF5C3A21), // Nền nâu đậm
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                items: [
+                  const DropdownMenuItem(
+                    value: CampaignChannel.inApp,
+                    child: Text('In-App Notification'),
                   ),
+                  DropdownMenuItem(
+                    value: CampaignChannel.email,
+                    enabled: false,
+                    child: const Text('Email (Not available)'),
+                  ),
+                  DropdownMenuItem(
+                    value: CampaignChannel.sms,
+                    enabled: false,
+                    child: const Text('SMS (Not available)'),
+                  ),
+                ],
+                onChanged: (v) =>
+                    setState(() => _channel = v ?? CampaignChannel.inApp),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _audience,
+                decoration: const InputDecoration(
+                  labelText: 'Audience',
+                  border: OutlineInputBorder(),
                 ),
-                child: const Text(
-                  "Launch Campaign",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                items: const [
+                  DropdownMenuItem(
+                    value: CampaignAudience.allCustomers,
+                    child: Text('All Customers'),
+                  ),
+                  DropdownMenuItem(
+                    value: CampaignAudience.activeCustomers,
+                    child: Text('Active Customers Only'),
+                  ),
+                ],
+                onChanged: (v) => setState(
+                  () => _audience = v ?? CampaignAudience.allCustomers,
                 ),
               ),
-            ),
+              const SizedBox(height: 16),
+              SwitchListTile(
+                title: const Text('Schedule for later'),
+                value: _scheduleMode,
+                onChanged: (v) => setState(() => _scheduleMode = v),
+              ),
+              if (_scheduleMode)
+                ListTile(
+                  title: const Text('Send at'),
+                  subtitle: Text(_scheduledAt.toString().substring(0, 16)),
+                  onTap: _pickDate,
+                ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  if (p.isSaving)
+                    const CircularProgressIndicator()
+                  else ...[
+                    if (_editId == null)
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => _save(),
+                          child: const Text('Save Draft'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.text,
+                            side: const BorderSide(color: AppColors.muted),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: p.isSaving
+                          ? null
+                          : () => _scheduleMode
+                                ? p.schedule(_editId!, _scheduledAt).then((ok) {
+                                    if (ok) Navigator.pop(context, true);
+                                  })
+                                : _save(sendNow: true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        minimumSize: const Size(0, 52),
+                      ),
+                      child: Text(
+                        _scheduleMode ? 'Schedule' : 'Send Now',
+                        style: AppTextStyles.button.copyWith(
+                          color: AppColors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  // Widget khung viền bao quanh các nhóm form (màu trắng, bo góc 24)
-  Widget _buildFormSection({required List<Widget> children}) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
-      ),
-    );
-  }
-
-  // Tiêu đề viết hoa màu xám nhạt cho từng khối danh mục
-  Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        color: Color(0xFFA89280),
-        fontWeight: FontWeight.bold,
-        fontSize: 12,
-        letterSpacing: 0.5,
-      ),
-    );
-  }
-
-  // Widget tạo ô nhập liệu màu kem nhạt đồng bộ ảnh vẽ
-  Widget _buildInputField({
-    required TextEditingController controller,
-    required String hintText,
-    required IconData icon,
-    int maxLines = 1,
-  }) {
-    return TextField(
-      controller: controller,
+  Widget _f(String label, TextEditingController ctrl, {int maxLines = 1}) {
+    return TextFormField(
+      controller: ctrl,
       maxLines: maxLines,
-      cursorColor: const Color(0xFF5C3A21),
+      validator: (v) => v?.trim().isEmpty == true ? 'Required' : null,
       decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: const TextStyle(color: Color(0xFFA89280), fontSize: 15),
-        prefixIcon: Icon(icon, color: const Color(0xFFA89280), size: 20),
-        filled: true,
-        fillColor: const Color(0xFFFAF6F0), // Nền trong của ô input
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      ),
-    );
-  }
-
-  // Component tạo nút chọn Channel (Có icon đi kèm)
-  Widget _buildChannelChip(String label, IconData icon) {
-    bool isSelected = selectedChannel == label;
-    return Expanded(
-      child: ChoiceChip(
-        label: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected
-                  ? const Color(0xFFEBCBB2)
-                  : const Color(0xFFA89280),
-            ),
-            const SizedBox(width: 6),
-            Text(label),
-          ],
-        ),
-        selected: isSelected,
-        labelStyle: TextStyle(
-          color: isSelected ? Colors.white : const Color(0xFF2D1500),
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          fontSize: 13,
-        ),
-        selectedColor: const Color(0xFF5C3A21),
-        backgroundColor: Colors.white,
-        side: BorderSide(
-          color: isSelected ? Colors.transparent : const Color(0xFFEFEBE4),
-          width: 1,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        showCheckmark: false,
-        onSelected: (bool selected) {
-          if (selected) {
-            setState(() {
-              selectedChannel = label;
-            });
-          }
-        },
-      ),
-    );
-  }
-
-  // Component tạo nút chọn Target Audience (Chỉ có text và viền mỏng)
-  Widget _buildAudienceChip(String label) {
-    bool isSelected = selectedAudience == label;
-    return Expanded(
-      child: ChoiceChip(
-        label: Center(
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-        selected: isSelected,
-        labelStyle: TextStyle(
-          color: const Color(0xFF2D1500),
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          fontSize: 12,
-        ),
-        selectedColor: const Color(
-          0xFFF5EFE6,
-        ), // Khi chọn sẽ tô nền kem đậm hơn chút
-        backgroundColor: Colors.white,
-        side: BorderSide(
-          color: isSelected ? const Color(0xFF5C3A21) : const Color(0xFFEFEBE4),
-          width: isSelected
-              ? 1.5
-              : 1, // Viền đậm màu nâu khi active giống hình vẽ mẫu
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        showCheckmark: false,
-        onSelected: (bool selected) {
-          if (selected) {
-            setState(() {
-              selectedAudience = label;
-            });
-          }
-        },
+        labelText: label,
+        border: const OutlineInputBorder(),
       ),
     );
   }

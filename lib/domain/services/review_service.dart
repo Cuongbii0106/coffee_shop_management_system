@@ -20,8 +20,12 @@ class ReviewService {
     final db = await _db.db;
     return await db.transaction((txn) async {
       // 1. Verify customer
-      final cust = await txn.query('customers',
-          where: 'id = ? AND status = ?', whereArgs: [customerId, 'active'], limit: 1);
+      final cust = await txn.query(
+        'customers',
+        where: 'id = ? AND status = ?',
+        whereArgs: [customerId, 'active'],
+        limit: 1,
+      );
       if (cust.isEmpty) throw Exception('Account not available.');
 
       // 2. Verify order ownership + status
@@ -32,14 +36,20 @@ class ReviewService {
       }
 
       // 3. Verify product exists in order
-      final items = await txn.query('order_items',
-          where: 'order_id = ? AND product_id = ?',
-          whereArgs: [orderId, productId], limit: 1);
+      final items = await txn.query(
+        'order_items',
+        where: 'order_id = ? AND product_id = ?',
+        whereArgs: [orderId, productId],
+        limit: 1,
+      );
       if (items.isEmpty) throw Exception('Product not found in this order.');
 
       // 4. Check duplicate
       final alreadyReviewed = await _feedbackRepo.hasReviewed(
-          customerId, orderId, productId);
+        customerId,
+        orderId,
+        productId,
+      );
       if (alreadyReviewed) {
         throw Exception('You have already reviewed this product.');
       }

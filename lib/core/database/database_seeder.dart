@@ -18,6 +18,48 @@ class DatabaseSeeder {
     await _seedPromotions(db);
     await _seedDemoCustomer(db);
     await seedRolesAndEmployees(db);
+    await seedSystemSettings(db);
+  }
+
+  static Future<void> seedSystemSettings(Database db) async {
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM system_settings'),
+    );
+    if (count != null && count > 0) return;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final defaults = [
+      {
+        'setting_key': 'delivery_fee',
+        'setting_value': '15000',
+        'value_type': 'integer',
+        'description': 'Flat delivery fee in VND',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'setting_key': 'store_open',
+        'setting_value': 'true',
+        'value_type': 'boolean',
+        'description': 'Whether the store accepts orders',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'setting_key': 'maintenance_mode',
+        'setting_value': 'false',
+        'value_type': 'boolean',
+        'description': 'Maintenance mode on/off',
+        'created_at': now,
+        'updated_at': now,
+      },
+    ];
+    for (final s in defaults) {
+      await db.insert(
+        'system_settings',
+        s,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
   }
 
   /// Seed roles and demo staff/admin accounts.
@@ -31,16 +73,47 @@ class DatabaseSeeder {
 
   static Future<void> _seedCategories(Database db) async {
     final count = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM categories'));
+      await db.rawQuery('SELECT COUNT(*) FROM categories'),
+    );
     if (count != null && count > 0) return;
 
     const now = '2026-07-01T00:00:00.000Z';
     final categories = [
-      {'name': 'Coffee', 'image_path': null, 'status': 'visible', 'created_at': now, 'updated_at': now},
-      {'name': 'Latte', 'image_path': null, 'status': 'visible', 'created_at': now, 'updated_at': now},
-      {'name': 'Cappuccino', 'image_path': null, 'status': 'visible', 'created_at': now, 'updated_at': now},
-      {'name': 'Cold Brew', 'image_path': null, 'status': 'visible', 'created_at': now, 'updated_at': now},
-      {'name': 'Bakery', 'image_path': null, 'status': 'visible', 'created_at': now, 'updated_at': now},
+      {
+        'name': 'Coffee',
+        'image_path': null,
+        'status': 'visible',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'name': 'Latte',
+        'image_path': null,
+        'status': 'visible',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'name': 'Cappuccino',
+        'image_path': null,
+        'status': 'visible',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'name': 'Cold Brew',
+        'image_path': null,
+        'status': 'visible',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'name': 'Bakery',
+        'image_path': null,
+        'status': 'visible',
+        'created_at': now,
+        'updated_at': now,
+      },
     ];
     for (final c in categories) {
       await db.insert('categories', c);
@@ -51,27 +124,168 @@ class DatabaseSeeder {
 
   static Future<void> _seedProducts(Database db) async {
     final count = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM products'));
+      await db.rawQuery('SELECT COUNT(*) FROM products'),
+    );
     if (count != null && count > 0) return;
 
     // Category lookup: Coffee=1, Latte=2, Cappuccino=3, Cold Brew=4, Bakery=5
     const now = '2026-07-01T00:00:00.000Z';
     final products = [
       // Coffee (cat 1)
-      {'category_id': 1, 'name': 'Classic Latte', 'description': 'Rich espresso with velvety steamed milk and a light foam layer.', 'image_path': 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400', 'base_price': 90000, 'promotional_price': 75000, 'is_best_seller': 1, 'is_featured': 1, 'availability_status': 'in_stock', 'created_at': now, 'updated_at': now},
-      {'category_id': 1, 'name': 'Iced Americano', 'description': 'Bold espresso shots poured over ice-cold water for a crisp finish.', 'image_path': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=400', 'base_price': 76000, 'promotional_price': null, 'is_best_seller': 0, 'is_featured': 0, 'availability_status': 'in_stock', 'created_at': now, 'updated_at': now},
+      {
+        'category_id': 1,
+        'name': 'Classic Latte',
+        'description':
+            'Rich espresso with velvety steamed milk and a light foam layer.',
+        'image_path':
+            'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400',
+        'base_price': 90000,
+        'promotional_price': 75000,
+        'is_best_seller': 1,
+        'is_featured': 1,
+        'availability_status': 'in_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'category_id': 1,
+        'name': 'Iced Americano',
+        'description':
+            'Bold espresso shots poured over ice-cold water for a crisp finish.',
+        'image_path':
+            'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=400',
+        'base_price': 76000,
+        'promotional_price': null,
+        'is_best_seller': 0,
+        'is_featured': 0,
+        'availability_status': 'in_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
       // Latte (cat 2)
-      {'category_id': 2, 'name': 'Hazelnut Cappuccino', 'description': 'Rich espresso with velvety steamed milk, hazelnut syrup, and a dusting of cocoa powder.', 'image_path': 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=400', 'base_price': 104000, 'promotional_price': 88000, 'is_best_seller': 1, 'is_featured': 1, 'availability_status': 'in_stock', 'created_at': now, 'updated_at': now},
-      {'category_id': 2, 'name': 'Caramel Frappe', 'description': 'Blended ice, espresso, caramel syrup and whipped cream — sweet and indulgent.', 'image_path': 'https://images.unsplash.com/photo-1578314675249-a6910f80cc39?w=400', 'base_price': 120000, 'promotional_price': null, 'is_best_seller': 0, 'is_featured': 1, 'availability_status': 'in_stock', 'created_at': now, 'updated_at': now},
+      {
+        'category_id': 2,
+        'name': 'Hazelnut Cappuccino',
+        'description':
+            'Rich espresso with velvety steamed milk, hazelnut syrup, and a dusting of cocoa powder.',
+        'image_path':
+            'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=400',
+        'base_price': 104000,
+        'promotional_price': 88000,
+        'is_best_seller': 1,
+        'is_featured': 1,
+        'availability_status': 'in_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'category_id': 2,
+        'name': 'Caramel Frappe',
+        'description':
+            'Blended ice, espresso, caramel syrup and whipped cream — sweet and indulgent.',
+        'image_path':
+            'https://images.unsplash.com/photo-1578314675249-a6910f80cc39?w=400',
+        'base_price': 120000,
+        'promotional_price': null,
+        'is_best_seller': 0,
+        'is_featured': 1,
+        'availability_status': 'in_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
       // Cappuccino (cat 3)
-      {'category_id': 3, 'name': 'Classic Cappuccino', 'description': 'Equal parts espresso, steamed milk and thick foam for a timeless taste.', 'image_path': 'https://images.unsplash.com/photo-1534778101976-62847782c213?w=400', 'base_price': 80000, 'promotional_price': null, 'is_best_seller': 0, 'is_featured': 0, 'availability_status': 'in_stock', 'created_at': now, 'updated_at': now},
-      {'category_id': 3, 'name': 'Vanilla Cappuccino', 'description': 'Classic cappuccino infused with sweet vanilla syrup — comfort in a cup.', 'image_path': 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=400', 'base_price': 90000, 'promotional_price': null, 'is_best_seller': 0, 'is_featured': 0, 'availability_status': 'in_stock', 'created_at': now, 'updated_at': now},
+      {
+        'category_id': 3,
+        'name': 'Classic Cappuccino',
+        'description':
+            'Equal parts espresso, steamed milk and thick foam for a timeless taste.',
+        'image_path':
+            'https://images.unsplash.com/photo-1534778101976-62847782c213?w=400',
+        'base_price': 80000,
+        'promotional_price': null,
+        'is_best_seller': 0,
+        'is_featured': 0,
+        'availability_status': 'in_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'category_id': 3,
+        'name': 'Vanilla Cappuccino',
+        'description':
+            'Classic cappuccino infused with sweet vanilla syrup — comfort in a cup.',
+        'image_path':
+            'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=400',
+        'base_price': 90000,
+        'promotional_price': null,
+        'is_best_seller': 0,
+        'is_featured': 0,
+        'availability_status': 'in_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
       // Cold Brew (cat 4)
-      {'category_id': 4, 'name': 'Vanilla Cold Brew', 'description': 'Slow-steeped cold brew with a touch of vanilla and served over ice.', 'image_path': 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=400', 'base_price': 116000, 'promotional_price': null, 'is_best_seller': 1, 'is_featured': 1, 'availability_status': 'in_stock', 'created_at': now, 'updated_at': now},
-      {'category_id': 4, 'name': 'Salted Caramel Cold Brew', 'description': 'Cold brew topped with salted caramel cream — rich, smooth, and irresistible.', 'image_path': 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400', 'base_price': 130000, 'promotional_price': null, 'is_best_seller': 0, 'is_featured': 0, 'availability_status': 'in_stock', 'created_at': now, 'updated_at': now},
+      {
+        'category_id': 4,
+        'name': 'Vanilla Cold Brew',
+        'description':
+            'Slow-steeped cold brew with a touch of vanilla and served over ice.',
+        'image_path':
+            'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=400',
+        'base_price': 116000,
+        'promotional_price': null,
+        'is_best_seller': 1,
+        'is_featured': 1,
+        'availability_status': 'in_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'category_id': 4,
+        'name': 'Salted Caramel Cold Brew',
+        'description':
+            'Cold brew topped with salted caramel cream — rich, smooth, and irresistible.',
+        'image_path':
+            'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400',
+        'base_price': 130000,
+        'promotional_price': null,
+        'is_best_seller': 0,
+        'is_featured': 0,
+        'availability_status': 'in_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
       // Bakery (cat 5)
-      {'category_id': 5, 'name': 'Butter Croissant', 'description': 'Golden, flaky French croissant made with premium butter.', 'image_path': 'https://images.unsplash.com/photo-1555507036-ab1f4038024a?w=400', 'base_price': 64000, 'promotional_price': null, 'is_best_seller': 0, 'is_featured': 0, 'availability_status': 'in_stock', 'created_at': now, 'updated_at': now},
-      {'category_id': 5, 'name': 'Chocolate Muffin', 'description': 'Rich chocolate muffin with melted chocolate chips inside.', 'image_path': 'https://images.unsplash.com/photo-1607958996333-41aef7caefaa?w=400', 'base_price': 76000, 'promotional_price': null, 'is_best_seller': 0, 'is_featured': 0, 'availability_status': 'out_of_stock', 'created_at': now, 'updated_at': now},
+      {
+        'category_id': 5,
+        'name': 'Butter Croissant',
+        'description':
+            'Golden, flaky French croissant made with premium butter.',
+        'image_path':
+            'https://images.unsplash.com/photo-1555507036-ab1f4038024a?w=400',
+        'base_price': 64000,
+        'promotional_price': null,
+        'is_best_seller': 0,
+        'is_featured': 0,
+        'availability_status': 'in_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
+      {
+        'category_id': 5,
+        'name': 'Chocolate Muffin',
+        'description':
+            'Rich chocolate muffin with melted chocolate chips inside.',
+        'image_path':
+            'https://images.unsplash.com/photo-1607958996333-41aef7caefaa?w=400',
+        'base_price': 76000,
+        'promotional_price': null,
+        'is_best_seller': 0,
+        'is_featured': 0,
+        'availability_status': 'out_of_stock',
+        'created_at': now,
+        'updated_at': now,
+      },
     ];
     for (final p in products) {
       await db.insert('products', p);
@@ -82,7 +296,8 @@ class DatabaseSeeder {
 
   static Future<void> _seedSizes(Database db) async {
     final count = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM product_sizes'));
+      await db.rawQuery('SELECT COUNT(*) FROM product_sizes'),
+    );
     if (count != null && count > 0) return;
 
     // All drinks have M (default +0) and L (+15000 extra)
@@ -90,10 +305,14 @@ class DatabaseSeeder {
     final drinkIds = [1, 2, 3, 4, 5, 6, 7, 8];
     for (final pid in drinkIds) {
       await db.insert('product_sizes', {
-        'product_id': pid, 'name': 'M', 'extra_price': 0,
+        'product_id': pid,
+        'name': 'M',
+        'extra_price': 0,
       });
       await db.insert('product_sizes', {
-        'product_id': pid, 'name': 'L', 'extra_price': 15000,
+        'product_id': pid,
+        'name': 'L',
+        'extra_price': 15000,
       });
     }
   }
@@ -102,7 +321,8 @@ class DatabaseSeeder {
 
   static Future<void> _seedToppings(Database db) async {
     final count = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM toppings'));
+      await db.rawQuery('SELECT COUNT(*) FROM toppings'),
+    );
     if (count != null && count > 0) return;
 
     final toppings = [
@@ -120,14 +340,16 @@ class DatabaseSeeder {
 
   static Future<void> _seedProductToppings(Database db) async {
     final count = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM product_toppings'));
+      await db.rawQuery('SELECT COUNT(*) FROM product_toppings'),
+    );
     if (count != null && count > 0) return;
 
     // All toppings available for all 8 drinks
     for (int pid = 1; pid <= 8; pid++) {
       for (int tid = 1; tid <= 4; tid++) {
         await db.insert('product_toppings', {
-          'product_id': pid, 'topping_id': tid,
+          'product_id': pid,
+          'topping_id': tid,
         });
       }
     }
@@ -137,7 +359,8 @@ class DatabaseSeeder {
 
   static Future<void> _seedPromotions(Database db) async {
     final count = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM promotions'));
+      await db.rawQuery('SELECT COUNT(*) FROM promotions'),
+    );
     if (count != null && count > 0) return;
 
     final now = DateTime.now().toUtc();
@@ -149,7 +372,7 @@ class DatabaseSeeder {
         'discount_type': 'percentage',
         'discount_value': 15,
         'min_order_value': 100000, // 100,000 VND
-        'max_discount': 50000,     // max 50,000 VND discount
+        'max_discount': 50000, // max 50,000 VND discount
         'start_at': now.subtract(const Duration(days: 30)).toIso8601String(),
         'end_at': now.add(const Duration(days: 30)).toIso8601String(),
         'usage_limit': 100,
@@ -215,20 +438,37 @@ class DatabaseSeeder {
 
   static Future<void> _seedRoles(Database db) async {
     final count = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM roles'));
+      await db.rawQuery('SELECT COUNT(*) FROM roles'),
+    );
     if (count != null && count > 0) return;
 
     const now = '2026-07-01T00:00:00.000Z';
-    await db.insert('roles', {'name': 'staff', 'description': 'Staff member', 'created_at': now, 'updated_at': now});
-    await db.insert('roles', {'name': 'manager', 'description': 'Store manager', 'created_at': now, 'updated_at': now});
-    await db.insert('roles', {'name': 'admin', 'description': 'System administrator', 'created_at': now, 'updated_at': now});
+    await db.insert('roles', {
+      'name': 'staff',
+      'description': 'Staff member',
+      'created_at': now,
+      'updated_at': now,
+    });
+    await db.insert('roles', {
+      'name': 'manager',
+      'description': 'Store manager',
+      'created_at': now,
+      'updated_at': now,
+    });
+    await db.insert('roles', {
+      'name': 'admin',
+      'description': 'System administrator',
+      'created_at': now,
+      'updated_at': now,
+    });
   }
 
   // ── Demo Employees ────────────────────────────────────────────────────
 
   static Future<void> _seedEmployees(Database db) async {
     final count = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM employees'));
+      await db.rawQuery('SELECT COUNT(*) FROM employees'),
+    );
     if (count != null && count > 0) return;
 
     // PasswordHasher not available in static context; import and use.

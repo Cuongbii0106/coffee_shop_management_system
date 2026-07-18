@@ -1,354 +1,223 @@
 import 'package:flutter/material.dart';
-import 'create_campaign_screen.dart';
+import 'package:provider/provider.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../providers/admin_campaign_provider.dart';
+import '../../providers/auth_provider.dart';
 
-class CampaignEngineScreen extends StatelessWidget {
+class CampaignEngineScreen extends StatefulWidget {
   const CampaignEngineScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFFAF6F0), // Màu nền kem nhạt đồng bộ
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFFAF6F0),
-        elevation: 0,
-        toolbarHeight: 70,
-        leadingWidth: Navigator.canPop(context) ? 70 : null,
-        leading: Navigator.canPop(context)
-            ? Padding(
-                padding: const EdgeInsets.only(left: 16.0, top: 8.0, bottom: 8.0),
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF5EFE6),
-                    shape: BoxShape.circle,
-                  ),
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Color(0xFF2D1500),
-                      size: 18,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              )
-            : null,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Campaign Engine",
-              style: TextStyle(
-                color: Color(0xFF2D1500),
-                fontWeight: FontWeight.bold,
-                fontSize: 24,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              "Marketing campaigns",
-              style: TextStyle(color: Color(0xFFA89280), fontSize: 13),
-            ),
-          ],
+  State<CampaignEngineScreen> createState() => _CampaignEngineScreenState();
+}
+
+class _CampaignEngineScreenState extends State<CampaignEngineScreen> {
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final eid = context.read<AuthProvider>().currentEmployee?.id;
+    if (eid != null) context.read<AdminCampaignProvider>().initForAdmin(eid);
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Color _sc(String s) {
+    switch (s) {
+      case 'draft':
+        return Colors.grey;
+      case 'scheduled':
+        return Colors.blue;
+      case 'sent':
+        return Colors.green;
+      case 'cancelled':
+        return AppColors.destructive;
+      default:
+        return AppColors.textMuted;
+    }
+  }
+
+  void _confirm(int id, String action) async {
+    final p = context.read<AdminCampaignProvider>();
+    bool ok = false;
+    if (action == 'send') {
+      ok = await p.send(id);
+    } else if (action == 'cancel') {
+      ok = await p.cancel(id);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ok ? 'Success.' : (p.error ?? 'Failed.')),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: ok ? AppColors.success : AppColors.destructive,
         ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<AdminCampaignProvider>();
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text('Campaign Engine', style: AppTextStyles.sectionTitle),
       ),
-      // Dùng Nút Thêm Mới dạng FloatingActionButton bo tròn màu nâu đặc trưng
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => p.setKeyword(v),
+              decoration: InputDecoration(
+                hintText: 'Search...',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: AppColors.input,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: ['all', 'draft', 'scheduled', 'sent', 'cancelled']
+                  .map(
+                    (f) => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: ChoiceChip(
+                        label: Text(f[0].toUpperCase() + f.substring(1)),
+                        selected: p.filter == f,
+                        onSelected: (_) => p.setFilter(f),
+                        selectedColor: AppColors.primary,
+                        labelStyle: TextStyle(
+                          color: p.filter == f
+                              ? AppColors.white
+                              : AppColors.text,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          Expanded(
+            child: p.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : p.campaigns.isEmpty
+                ? Center(
+                    child: Text(
+                      'No campaigns.',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: () => p.load(),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                      itemCount: p.campaigns.length,
+                      itemBuilder: (_, i) {
+                        final c = p.campaigns[i];
+                        final st = c['status'] as String;
+                        final sc = _sc(st);
+                        return Card(
+                          color: AppColors.card,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: ListTile(
+                            title: Text(
+                              c['name'] as String,
+                              style: AppTextStyles.labelMedium.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${c['channel']} · ${c['audience']} · Sent: ${c['delivered_count'] ?? 0}/${c['total_count'] ?? 0}',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: sc.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    st,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: sc,
+                                    ),
+                                  ),
+                                ),
+                                if (st == 'draft' || st == 'scheduled') ...[
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.send,
+                                      size: 18,
+                                      color: AppColors.primary,
+                                    ),
+                                    onPressed: () =>
+                                        _confirm(c['id'] as int, 'send'),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.cancel,
+                                      size: 18,
+                                      color: AppColors.destructive,
+                                    ),
+                                    onPressed: () =>
+                                        _confirm(c['id'] as int, 'cancel'),
+                                  ),
+                                ],
+                                if (st == 'draft' || st == 'scheduled')
+                                  IconButton(
+                                    icon: const Icon(Icons.edit, size: 18),
+                                    onPressed: () => Navigator.pushNamed(
+                                      context,
+                                      '/admin/campaign/edit',
+                                      arguments: c['id'],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const CreateCampaignScreen()),
-          );
-        },
-        backgroundColor: const Color(0xFF5C3A21),
-        elevation: 4,
+        onPressed: () => Navigator.pushNamed(context, '/admin/campaign/create'),
+        backgroundColor: AppColors.primary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: const Icon(Icons.add, color: Colors.white, size: 28),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-        children: [
-          // Row chứa 3 thẻ thống kê trên cùng (KPI Cards)
-          Row(
-            children: [
-              Expanded(
-                child: _buildSummaryCard(
-                  "2",
-                  "Active",
-                  const Color(0xFF2EC4B6),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildSummaryCard(
-                  "1",
-                  "Scheduled",
-                  const Color(0xFF4EA8DE),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildSummaryCard(
-                  "1,342",
-                  "Total Reach",
-                  const Color(0xFF2D1500),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-
-          // Danh sách các thẻ Campaign Cards
-          _buildCampaignCard(
-            icon: Icons.email_outlined,
-            title: "Weekend Special",
-            subtitle: "Email · Dec 14–16",
-            status: "Active",
-            statusColor: const Color(0xFFE8F8F5),
-            statusTextColor: const Color(0xFF2EC4B6),
-            reach: "450",
-            openRate: "23%",
-          ),
-          const SizedBox(height: 16),
-          _buildCampaignCard(
-            icon: Icons.notifications_none_rounded,
-            title: "New Product Launch",
-            subtitle: "Push · Dec 10–12",
-            status: "Active",
-            statusColor: const Color(0xFFE8F8F5),
-            statusTextColor: const Color(0xFF2EC4B6),
-            reach: "892",
-            openRate: "41%",
-          ),
-          const SizedBox(height: 16),
-          _buildCampaignCard(
-            icon: Icons.chat_bubble_outline_rounded,
-            title: "Morning Coffee Promo",
-            subtitle: "SMS · Dec 20",
-            status: "Scheduled",
-            statusColor: const Color(0xFFEDF2FA),
-            statusTextColor: const Color(0xFF4EA8DE),
-            reach: null, // Thẻ này không có chỉ số Reach/Open Rate trong ảnh
-            openRate: null,
-            extraFooter: const Row(
-              children: [
-                Icon(
-                  Icons.calendar_today_rounded,
-                  size: 14,
-                  color: Color(0xFF4EA8DE),
-                ),
-                SizedBox(width: 6),
-                Text(
-                  "Launches Dec 20",
-                  style: TextStyle(
-                    color: Color(0xFF4EA8DE),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _buildCampaignCard(
-            icon: Icons.email_outlined,
-            title: "Loyalty Reward",
-            subtitle: "Email · Nov 28–30",
-            status: "Ended",
-            statusColor: const Color(0xFFF0ECE6),
-            statusTextColor: const Color(0xFFA89280),
-            reach: "320",
-            openRate: "35%",
-          ),
-          const SizedBox(
-            height: 32,
-          ), // Khoảng trống cuối danh sách để tránh đè nút bấm
-        ],
-      ),
-    );
-  }
-
-  // Component xây dựng các khối đếm số lượng trên cùng
-  Widget _buildSummaryCard(String value, String label, Color valueColor) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: valueColor == const Color(0xFF2D1500)
-                  ? const Color(0xFF2D1500)
-                  : valueColor,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: valueColor == const Color(0xFF2D1500)
-                  ? const Color(0xFFA89280)
-                  : valueColor,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Component xây dựng thẻ chi tiết chiến dịch (Campaign Card)
-  Widget _buildCampaignCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String status,
-    required Color statusColor,
-    required Color statusTextColor,
-    String? reach,
-    String? openRate,
-    Widget? extraFooter,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Icon tròn background màu nude nhạt
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF5EFE6),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: const Color(0xFF5C3A21), size: 24),
-              ),
-              const SizedBox(width: 14),
-              // Tiêu đề và nhãn phụ
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: Color(0xFF2D1500),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Color(0xFFA89280),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Nhãn trạng thái (Active, Scheduled, Ended)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  status,
-                  style: TextStyle(
-                    color: statusTextColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          // Phần chỉ số Reach & Open Rate (nếu có dữ liệu)
-          if (reach != null && openRate != null) ...[
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const SizedBox(
-                  width: 62,
-                ), // Đẩy khoảng cách thẳng hàng với chữ tiêu đề
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      "REACH",
-                      style: TextStyle(
-                        color: Color(0xFFA89280),
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      reach,
-                      style: const TextStyle(
-                        color: Color(0xFF2D1500),
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 24),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      "OPEN RATE",
-                      style: TextStyle(
-                        color: Color(0xFFA89280),
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      openRate,
-                      style: const TextStyle(
-                        color: Color(0xFF2D1500),
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-
-          // Phần footer đặc biệt (Ví dụ như nhãn thời gian của "Morning Coffee Promo")
-          if (extraFooter != null) ...[
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.only(left: 62.0),
-              child: extraFooter,
-            ),
-          ],
-        ],
+        child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }

@@ -13,8 +13,10 @@ class OrderDetailModel {
     this.payment,
   });
 
-  int get itemCount => items.fold<int>(0, (sum, i) => sum + i.orderItem.quantity);
-  int get calculatedSubtotal => items.fold<int>(0, (sum, i) => sum + i.lineTotal);
+  int get itemCount =>
+      items.fold<int>(0, (sum, i) => sum + i.orderItem.quantity);
+  int get calculatedSubtotal =>
+      items.fold<int>(0, (sum, i) => sum + i.lineTotal);
 
   bool get canCancel => order.orderStatus == OrderStatus.pendingConfirmation;
   bool get canReview => order.orderStatus == OrderStatus.completed;

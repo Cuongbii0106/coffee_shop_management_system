@@ -18,26 +18,59 @@ class StaffReportProvider extends ChangeNotifier {
   String? get error => _error;
 
   Future<void> load() async {
-    _isLoading = true; notifyListeners();
+    _isLoading = true;
+    notifyListeners();
     try {
       _kpi = await _repo.getKpi();
       DateTime start, end;
       switch (_period) {
-        case 'today': start = _today(); end = start.add(const Duration(days: 1)); break;
-        case 'week': start = _today().subtract(const Duration(days: 7)); end = _today().add(const Duration(days: 1)); break;
-        case 'month': start = _today().subtract(const Duration(days: 30)); end = _today().add(const Duration(days: 1)); break;
-        case 'custom': start = _customStart ?? _today(); end = _customEnd ?? _today().add(const Duration(days: 1)); break;
-        default: start = _today(); end = _today().add(const Duration(days: 1));
+        case 'today':
+          start = _today();
+          end = start.add(const Duration(days: 1));
+          break;
+        case 'week':
+          start = _today().subtract(const Duration(days: 7));
+          end = _today().add(const Duration(days: 1));
+          break;
+        case 'month':
+          start = _today().subtract(const Duration(days: 30));
+          end = _today().add(const Duration(days: 1));
+          break;
+        case 'custom':
+          start = _customStart ?? _today();
+          end = _customEnd ?? _today().add(const Duration(days: 1));
+          break;
+        default:
+          start = _today();
+          end = _today().add(const Duration(days: 1));
       }
       _report = await _repo.getRevenue(start: start, end: end);
       _error = null;
-    } catch (e) { _error = 'Failed to load.'; }
-    _isLoading = false; notifyListeners();
+    } catch (e) {
+      _error = 'Failed to load.';
+    }
+    _isLoading = false;
+    notifyListeners();
   }
 
-  void setPeriod(String p, {DateTime? start, DateTime? end}) { _period = p; _customStart = start; _customEnd = end; load(); }
+  void setPeriod(String p, {DateTime? start, DateTime? end}) {
+    _period = p;
+    _customStart = start;
+    _customEnd = end;
+    load();
+  }
 
-  void reset() { _report = null; _kpi = {}; _period = 'today'; _error = null; _isLoading = false; notifyListeners(); }
+  void reset() {
+    _report = null;
+    _kpi = {};
+    _period = 'today';
+    _error = null;
+    _isLoading = false;
+    notifyListeners();
+  }
 
-  DateTime _today() { final n = DateTime.now().toUtc(); return DateTime.utc(n.year, n.month, n.day); }
+  DateTime _today() {
+    final n = DateTime.now().toUtc();
+    return DateTime.utc(n.year, n.month, n.day);
+  }
 }

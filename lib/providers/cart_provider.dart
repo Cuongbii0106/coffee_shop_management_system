@@ -21,8 +21,7 @@ class CartProvider extends ChangeNotifier {
   int get subtotal => _subtotal;
   bool get isLoading => _isLoading;
   bool get isUpdating => _isUpdating;
-  bool get hasUnavailableItem =>
-      _items.any((i) => !i.isAvailable);
+  bool get hasUnavailableItem => _items.any((i) => !i.isAvailable);
   String? get errorMessage => _errorMessage;
   int? get customerId => _customerId;
 

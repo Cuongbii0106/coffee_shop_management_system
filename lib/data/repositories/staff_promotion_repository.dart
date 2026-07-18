@@ -28,7 +28,10 @@ class StaffPromotionRepository {
       args.addAll([k, k]);
     }
     final where = conds.isEmpty ? '' : 'WHERE ${conds.join(' AND ')}';
-    final rows = await db.rawQuery('SELECT * FROM promotions $where ORDER BY created_at DESC', args);
+    final rows = await db.rawQuery(
+      'SELECT * FROM promotions $where ORDER BY created_at DESC',
+      args,
+    );
     return rows.map((r) => PromotionModel.fromMap(r)).toList();
   }
 
@@ -36,18 +39,31 @@ class StaffPromotionRepository {
     final db = await _db.db;
     final c = code.trim().toUpperCase();
     if (excludeId != null) {
-      final cnt = Sqflite.firstIntValue(await db.rawQuery(
-        'SELECT COUNT(*) FROM promotions WHERE UPPER(code) = ? AND id != ?', [c, excludeId]));
+      final cnt = Sqflite.firstIntValue(
+        await db.rawQuery(
+          'SELECT COUNT(*) FROM promotions WHERE UPPER(code) = ? AND id != ?',
+          [c, excludeId],
+        ),
+      );
       return (cnt ?? 0) > 0;
     }
-    final cnt = Sqflite.firstIntValue(await db.rawQuery(
-      'SELECT COUNT(*) FROM promotions WHERE UPPER(code) = ?', [c]));
+    final cnt = Sqflite.firstIntValue(
+      await db.rawQuery(
+        'SELECT COUNT(*) FROM promotions WHERE UPPER(code) = ?',
+        [c],
+      ),
+    );
     return (cnt ?? 0) > 0;
   }
 
   Future<PromotionModel?> findById(int id) async {
     final db = await _db.db;
-    final rows = await db.query('promotions', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = await db.query(
+      'promotions',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return PromotionModel.fromMap(rows.first);
   }
@@ -59,13 +75,21 @@ class StaffPromotionRepository {
 
   Future<void> update(PromotionModel promo) async {
     final db = await _db.db;
-    await db.update('promotions', promo.toMap(), where: 'id = ?', whereArgs: [promo.id]);
+    await db.update(
+      'promotions',
+      promo.toMap(),
+      where: 'id = ?',
+      whereArgs: [promo.id],
+    );
   }
 
   Future<int> getUsageCount(int promotionId) async {
     final db = await _db.db;
-    final cnt = Sqflite.firstIntValue(await db.rawQuery(
-      'SELECT COUNT(*) FROM orders WHERE promotion_id = ?', [promotionId]));
+    final cnt = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM orders WHERE promotion_id = ?', [
+        promotionId,
+      ]),
+    );
     return cnt ?? 0;
   }
 }

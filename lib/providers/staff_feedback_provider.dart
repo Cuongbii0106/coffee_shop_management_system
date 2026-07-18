@@ -19,24 +19,48 @@ class StaffFeedbackProvider extends ChangeNotifier {
   String? get error => _error;
 
   @override
-  void dispose() { _debounce?.cancel(); super.dispose(); }
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
 
   Future<void> load() async {
-    _isLoading = true; notifyListeners();
+    _isLoading = true;
+    notifyListeners();
     try {
       _feedbacks = await _repo.getAll(rating: _filterRating, keyword: _keyword);
       _summary = await _repo.getRatingSummary();
       _error = null;
-    } catch (e) { _error = 'Failed.'; }
-    _isLoading = false; notifyListeners();
+    } catch (e) {
+      _error = 'Failed.';
+    }
+    _isLoading = false;
+    notifyListeners();
   }
 
-  void setFilter(int? rating) { _filterRating = rating; load(); }
+  void setFilter(int? rating) {
+    _filterRating = rating;
+    load();
+  }
+
   void search(String k) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () => _setKeyword(k));
   }
-  void _setKeyword(String k) { _keyword = k; load(); }
 
-  void reset() { _feedbacks = []; _summary = {}; _filterRating = null; _keyword = ''; _isLoading = false; _error = null; _debounce?.cancel(); notifyListeners(); }
+  void _setKeyword(String k) {
+    _keyword = k;
+    load();
+  }
+
+  void reset() {
+    _feedbacks = [];
+    _summary = {};
+    _filterRating = null;
+    _keyword = '';
+    _isLoading = false;
+    _error = null;
+    _debounce?.cancel();
+    notifyListeners();
+  }
 }

@@ -61,19 +61,23 @@ class CustomerRepository {
 
   Future<bool> emailExistsForOther(int customerId, String email) async {
     final db = await _db.db;
-    final count = Sqflite.firstIntValue(await db.rawQuery(
-      'SELECT COUNT(*) FROM customers WHERE email = ? AND id != ?',
-      [email.toLowerCase().trim(), customerId],
-    ));
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery(
+        'SELECT COUNT(*) FROM customers WHERE email = ? AND id != ?',
+        [email.toLowerCase().trim(), customerId],
+      ),
+    );
     return (count ?? 0) > 0;
   }
 
   Future<bool> phoneExistsForOther(int customerId, String phone) async {
     final db = await _db.db;
-    final count = Sqflite.firstIntValue(await db.rawQuery(
-      'SELECT COUNT(*) FROM customers WHERE phone = ? AND id != ?',
-      [phone.trim(), customerId],
-    ));
+    final count = Sqflite.firstIntValue(
+      await db.rawQuery(
+        'SELECT COUNT(*) FROM customers WHERE phone = ? AND id != ?',
+        [phone.trim(), customerId],
+      ),
+    );
     return (count ?? 0) > 0;
   }
 
@@ -100,11 +104,7 @@ class CustomerRepository {
     final hash = PasswordHasher.hashPassword(newPassword, salt);
     await db.update(
       'customers',
-      {
-        'password_hash': hash,
-        'password_salt': salt,
-        'updated_at': now,
-      },
+      {'password_hash': hash, 'password_salt': salt, 'updated_at': now},
       where: 'id = ?',
       whereArgs: [customerId],
     );

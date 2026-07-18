@@ -45,6 +45,13 @@ class AuthService {
     if (await _customerRepo.phoneExists(trimmedPhone)) {
       return AuthResult.error('This phone number is already registered.');
     }
+    // Cross-table: prevent Customer from using Employee email/phone
+    if (await _employeeRepo.emailExists(normalizedEmail)) {
+      return AuthResult.error('This email is already in use.');
+    }
+    if (await _employeeRepo.phoneExists(trimmedPhone)) {
+      return AuthResult.error('This phone number is already in use.');
+    }
 
     try {
       final customer = await _customerRepo.registerCustomer(
@@ -75,18 +82,19 @@ class AuthService {
     final customer = await _customerRepo.findCustomerByEmailOrPhone(input);
 
     if (customer == null) {
-      return AuthResult.error(
-          'Incorrect Phone Number/Email or Password.');
+      return AuthResult.error('Incorrect Phone Number/Email or Password.');
     }
 
     // Check account status
     if (customer.isLocked) {
       return AuthResult.error(
-          'This account has been locked. Please contact support.');
+        'This account has been locked. Please contact support.',
+      );
     }
     if (customer.isDisabled) {
       return AuthResult.error(
-          'This account has been disabled. Please contact support.');
+        'This account has been disabled. Please contact support.',
+      );
     }
 
     // Verify password
@@ -98,8 +106,7 @@ class AuthService {
 
     if (!isValid) {
       await _customerRepo.incrementFailedAttempts(customer.id!);
-      return AuthResult.error(
-          'Incorrect Phone Number/Email or Password.');
+      return AuthResult.error('Incorrect Phone Number/Email or Password.');
     }
 
     // Success
@@ -126,7 +133,9 @@ class AuthService {
     required String password,
   }) async {
     if (input.trim().isEmpty) {
-      return StaffAuthResult.error('Please enter your email, phone, or employee code.');
+      return StaffAuthResult.error(
+        'Please enter your email, phone, or employee code.',
+      );
     }
     if (password.isEmpty) {
       return StaffAuthResult.error('Please enter your password.');
@@ -145,7 +154,10 @@ class AuthService {
     }
 
     final isValid = PasswordHasher.verifyPassword(
-        password, employee.passwordSalt, employee.passwordHash);
+      password,
+      employee.passwordSalt,
+      employee.passwordHash,
+    );
 
     if (!isValid) {
       await _employeeRepo.incrementFailedAttempts(employee.id!);
@@ -224,8 +236,9 @@ class AuthService {
   // ── Validators ─────────────────────────────────────────────────────────
 
   bool _isValidEmail(String email) {
-    return RegExp(r'^[\w\-\.]+@([\w\-]+\.)+[\w\-]{2,4}$')
-        .hasMatch(email.trim());
+    return RegExp(
+      r'^[\w\-\.]+@([\w\-]+\.)+[\w\-]{2,4}$',
+    ).hasMatch(email.trim());
   }
 
   bool _isValidPhone(String phone) {

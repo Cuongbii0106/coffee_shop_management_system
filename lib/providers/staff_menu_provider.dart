@@ -42,24 +42,38 @@ class StaffMenuProvider extends ChangeNotifier {
   }
 
   Future<void> loadCategories() async {
-    try { _categories = await _repo.getAllCategoriesForStaff(); notifyListeners(); } catch (_) {}
+    try {
+      _categories = await _repo.getAllCategoriesForStaff();
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> loadProducts() async {
-    _isLoading = true; notifyListeners();
+    _isLoading = true;
+    notifyListeners();
     try {
       _products = await _repo.getAllForStaff(
-          categoryId: _selectedCategoryId, status: _selectedStatus, keyword: _keyword);
-    } catch (e) { _error = 'Failed to load products.'; }
-    _isLoading = false; notifyListeners();
+        categoryId: _selectedCategoryId,
+        status: _selectedStatus,
+        keyword: _keyword,
+      );
+    } catch (e) {
+      _error = 'Failed to load products.';
+    }
+    _isLoading = false;
+    notifyListeners();
   }
 
   Future<void> _loadToppings() async {
-    try { _allToppings = await _repo.getAllToppings(); notifyListeners(); } catch (_) {}
+    try {
+      _allToppings = await _repo.getAllToppings();
+      notifyListeners();
+    } catch (_) {}
   }
 
   void setFilter({int? categoryId, String? status}) {
-    _selectedCategoryId = categoryId; _selectedStatus = status ?? 'all';
+    _selectedCategoryId = categoryId;
+    _selectedStatus = status ?? 'all';
     loadProducts();
   }
 
@@ -68,107 +82,204 @@ class StaffMenuProvider extends ChangeNotifier {
       _selectedProductDetail = await _repo.getProductDetailForStaff(productId);
       _editToppingIds = await _repo.getToppingIds(productId);
       final sizes = await _repo.getSizes(productId);
-      _editSizes = sizes.map((s) => {'name': s.name, 'price': s.extraPrice.toString()}).toList();
+      _editSizes = sizes
+          .map((s) => {'name': s.name, 'price': s.extraPrice.toString()})
+          .toList();
       notifyListeners();
-    } catch (e) { _error = 'Failed to load product.'; }
+    } catch (e) {
+      _error = 'Failed to load product.';
+    }
   }
 
   // ── Category mutations ────────────────────────────────────────────────
 
   Future<bool> createCategory(String name) async {
     if (_employeeId == null) return false;
-    _isSaving = true; _error = null; notifyListeners();
+    _isSaving = true;
+    _error = null;
+    notifyListeners();
     try {
       await _service.createCategory(employeeId: _employeeId!, name: name);
       await loadCategories();
-      _isSaving = false; notifyListeners();
+      _isSaving = false;
+      notifyListeners();
       return true;
-    } catch (e) { _error = e.toString().replaceFirst('Exception: ', ''); _isSaving = false; notifyListeners(); return false; }
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      _isSaving = false;
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<bool> updateCategory(CategoryModel cat) async {
     if (_employeeId == null) return false;
-    _isSaving = true; _error = null; notifyListeners();
+    _isSaving = true;
+    _error = null;
+    notifyListeners();
     try {
       await _service.updateCategory(employeeId: _employeeId!, cat: cat);
       await loadCategories();
-      _isSaving = false; notifyListeners();
+      _isSaving = false;
+      notifyListeners();
       return true;
-    } catch (e) { _error = e.toString().replaceFirst('Exception: ', ''); _isSaving = false; notifyListeners(); return false; }
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      _isSaving = false;
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<bool> changeCategoryStatus(int categoryId, String newStatus) async {
     if (_employeeId == null) return false;
     try {
-      await _service.changeCategoryStatus(employeeId: _employeeId!, categoryId: categoryId, newStatus: newStatus);
+      await _service.changeCategoryStatus(
+        employeeId: _employeeId!,
+        categoryId: categoryId,
+        newStatus: newStatus,
+      );
       await loadCategories();
       return true;
-    } catch (e) { _error = e.toString().replaceFirst('Exception: ', ''); return false; }
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      return false;
+    }
   }
 
   // ── Product mutations ─────────────────────────────────────────────────
 
   Future<int?> createProduct({
-    required String name, String? desc, String? img, required int catId,
-    required int base, int? promo, bool best = false, bool feat = false,
-    required List<Map<String, String>> sizes, required List<int> toppings,
+    required String name,
+    String? desc,
+    String? img,
+    required int catId,
+    required int base,
+    int? promo,
+    bool best = false,
+    bool feat = false,
+    required List<Map<String, String>> sizes,
+    required List<int> toppings,
   }) async {
     if (_employeeId == null) return null;
-    _isSaving = true; _error = null; notifyListeners();
+    _isSaving = true;
+    _error = null;
+    notifyListeners();
     try {
       final id = await _service.createProduct(
-        employeeId: _employeeId!, name: name, description: desc, imagePath: img,
-        categoryId: catId, basePrice: base, promotionalPrice: promo,
-        isBestSeller: best, isFeatured: feat, sizes: sizes, toppingIds: toppings,
+        employeeId: _employeeId!,
+        name: name,
+        description: desc,
+        imagePath: img,
+        categoryId: catId,
+        basePrice: base,
+        promotionalPrice: promo,
+        isBestSeller: best,
+        isFeatured: feat,
+        sizes: sizes,
+        toppingIds: toppings,
       );
       await loadProducts();
-      _isSaving = false; notifyListeners();
+      _isSaving = false;
+      notifyListeners();
       return id;
-    } catch (e) { _error = e.toString().replaceFirst('Exception: ', ''); _isSaving = false; notifyListeners(); return null; }
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      _isSaving = false;
+      notifyListeners();
+      return null;
+    }
   }
 
   Future<bool> updateProduct({
-    required int productId, required String name, String? desc, String? img,
-    required int catId, required int base, int? promo, bool best = false, bool feat = false,
-    required List<Map<String, String>> sizes, required List<int> toppings,
+    required int productId,
+    required String name,
+    String? desc,
+    String? img,
+    required int catId,
+    required int base,
+    int? promo,
+    bool best = false,
+    bool feat = false,
+    required List<Map<String, String>> sizes,
+    required List<int> toppings,
   }) async {
     if (_employeeId == null) return false;
-    _isSaving = true; _error = null; notifyListeners();
+    _isSaving = true;
+    _error = null;
+    notifyListeners();
     try {
       await _service.updateProduct(
-        employeeId: _employeeId!, productId: productId, name: name, description: desc,
-        imagePath: img, categoryId: catId, basePrice: base, promotionalPrice: promo,
-        isBestSeller: best, isFeatured: feat, sizes: sizes, toppingIds: toppings,
+        employeeId: _employeeId!,
+        productId: productId,
+        name: name,
+        description: desc,
+        imagePath: img,
+        categoryId: catId,
+        basePrice: base,
+        promotionalPrice: promo,
+        isBestSeller: best,
+        isFeatured: feat,
+        sizes: sizes,
+        toppingIds: toppings,
       );
       await loadProducts();
-      _isSaving = false; notifyListeners();
+      _isSaving = false;
+      notifyListeners();
       return true;
-    } catch (e) { _error = e.toString().replaceFirst('Exception: ', ''); _isSaving = false; notifyListeners(); return false; }
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      _isSaving = false;
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<bool> toggleAvailability(int productId, bool inStock) async {
     if (_employeeId == null) return false;
     try {
-      await _service.changeAvailability(employeeId: _employeeId!, productId: productId, inStock: inStock);
+      await _service.changeAvailability(
+        employeeId: _employeeId!,
+        productId: productId,
+        inStock: inStock,
+      );
       await loadProducts();
       return true;
-    } catch (e) { _error = e.toString().replaceFirst('Exception: ', ''); return false; }
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      return false;
+    }
   }
 
   Future<bool> discontinueProduct(int productId) async {
     if (_employeeId == null) return false;
     try {
-      await _service.discontinueProduct(employeeId: _employeeId!, productId: productId);
+      await _service.discontinueProduct(
+        employeeId: _employeeId!,
+        productId: productId,
+      );
       await loadProducts();
       return true;
-    } catch (e) { _error = e.toString().replaceFirst('Exception: ', ''); return false; }
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      return false;
+    }
   }
 
   void reset() {
-    _categories = []; _products = []; _allToppings = [];
-    _selectedProductDetail = null; _editSizes = []; _editToppingIds = [];
-    _selectedCategoryId = null; _selectedStatus = 'all'; _keyword = '';
-    _isLoading = false; _isSaving = false; _error = null; _employeeId = null;
+    _categories = [];
+    _products = [];
+    _allToppings = [];
+    _selectedProductDetail = null;
+    _editSizes = [];
+    _editToppingIds = [];
+    _selectedCategoryId = null;
+    _selectedStatus = 'all';
+    _keyword = '';
+    _isLoading = false;
+    _isSaving = false;
+    _error = null;
+    _employeeId = null;
     notifyListeners();
   }
 }

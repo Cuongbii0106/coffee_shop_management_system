@@ -21,8 +21,13 @@ class MockOrderRepository implements OrderRepository {
         items: [
           OrderItem(
             product: Product(
-              id: "p1", name: "Classic Latte", type: "Coffee", price: 5.50,
-              imageUrl: "https://images.unsplash.com/photo-1541167760496-1628856ab772?w=100", stockStatus: "In Stock"
+              id: "p1",
+              name: "Classic Latte",
+              type: "Coffee",
+              price: 5.50,
+              imageUrl:
+                  "https://images.unsplash.com/photo-1541167760496-1628856ab772?w=100",
+              stockStatus: "In Stock",
             ),
             quantity: 1,
             size: "Large",
@@ -32,8 +37,13 @@ class MockOrderRepository implements OrderRepository {
           ),
           OrderItem(
             product: Product(
-              id: "p2", name: "Hazelnut Cappuccino", type: "Coffee", price: 6.20,
-              imageUrl: "https://images.unsplash.com/photo-1534778101976-62847782c213?w=100", stockStatus: "Low Stock"
+              id: "p2",
+              name: "Hazelnut Cappuccino",
+              type: "Coffee",
+              price: 6.20,
+              imageUrl:
+                  "https://images.unsplash.com/photo-1534778101976-62847782c213?w=100",
+              stockStatus: "Low Stock",
             ),
             quantity: 1,
             size: "Medium",
@@ -54,8 +64,13 @@ class MockOrderRepository implements OrderRepository {
         items: [
           OrderItem(
             product: Product(
-              id: "p3", name: "Vanilla Cold Brew", type: "Coffee", price: 5.80,
-              imageUrl: "https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=100", stockStatus: "In Stock"
+              id: "p3",
+              name: "Vanilla Cold Brew",
+              type: "Coffee",
+              price: 5.80,
+              imageUrl:
+                  "https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=100",
+              stockStatus: "In Stock",
             ),
             quantity: 3,
             price: 18.50,
@@ -70,10 +85,15 @@ class MockOrderRepository implements OrderRepository {
         customerName: "Mike R.",
         customerPhone: "+1 234 567 8912",
         items: [
-           OrderItem(
+          OrderItem(
             product: Product(
-              id: "p4", name: "Dark Roast Espresso", type: "Coffee", price: 5.20,
-              imageUrl: "https://images.unsplash.com/photo-1517701550927-30cf0b11fd8c?w=100", stockStatus: "In Stock"
+              id: "p4",
+              name: "Dark Roast Espresso",
+              type: "Coffee",
+              price: 5.20,
+              imageUrl:
+                  "https://images.unsplash.com/photo-1517701550927-30cf0b11fd8c?w=100",
+              stockStatus: "In Stock",
             ),
             quantity: 1,
             price: 5.20,

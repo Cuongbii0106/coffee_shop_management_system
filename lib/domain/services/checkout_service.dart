@@ -1,3 +1,4 @@
+import 'package:sqflite/sqflite.dart';
 import '../../core/database/app_database.dart';
 import '../../data/models/customer_address_model.dart';
 import '../../data/models/order_model.dart';
@@ -5,14 +6,44 @@ import '../../data/repositories/cart_repository.dart';
 import '../../data/repositories/order_repository.dart';
 import '../../data/repositories/promotion_repository.dart';
 
-/// Flat delivery fee for local demo (15,000 VND).
-const int deliveryFee = 15000;
-
 class CheckoutService {
   final AppDatabase _db = AppDatabase.instance;
   final CartRepository _cartRepo = CartRepository();
   final PromotionRepository _promoRepo = PromotionRepository();
   final OrderRepository _orderRepo = OrderRepository();
+
+  Future<int> _getDeliveryFee(Transaction txn) async {
+    final rows = await txn.query(
+      'system_settings',
+      where: 'setting_key = ?',
+      whereArgs: ['delivery_fee'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return 15000; // fallback
+    return int.tryParse(rows.first['setting_value'] as String) ?? 15000;
+  }
+
+  Future<bool> _isStoreOpen(Transaction txn) async {
+    final rows = await txn.query(
+      'system_settings',
+      where: 'setting_key = ?',
+      whereArgs: ['store_open'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return false;
+    return rows.first['setting_value'] == 'true';
+  }
+
+  Future<bool> _isMaintenanceMode(Transaction txn) async {
+    final rows = await txn.query(
+      'system_settings',
+      where: 'setting_key = ?',
+      whereArgs: ['maintenance_mode'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return false;
+    return rows.first['setting_value'] == 'true';
+  }
 
   /// Validate and create an order in a single transaction.
   /// Returns the created order ID.
@@ -25,20 +56,36 @@ class CheckoutService {
   }) async {
     final db = await _db.db;
     final now = DateTime.now().toUtc().toIso8601String();
-    final estimatedAt =
-        DateTime.now().toUtc().add(const Duration(minutes: 20)).toIso8601String();
+    final estimatedAt = DateTime.now()
+        .toUtc()
+        .add(const Duration(minutes: 20))
+        .toIso8601String();
 
     return await db.transaction((txn) async {
+      // 0. Check store status
+      if (await _isMaintenanceMode(txn))
+        throw Exception(
+          'Ordering is temporarily unavailable due to maintenance.',
+        );
+      if (!await _isStoreOpen(txn))
+        throw Exception('The store is currently closed.');
+
       // 1. Verify customer
-      final custRows = await txn.query('customers',
-          where: 'id = ? AND status = ?',
-          whereArgs: [customerId, 'active'], limit: 1);
+      final custRows = await txn.query(
+        'customers',
+        where: 'id = ? AND status = ?',
+        whereArgs: [customerId, 'active'],
+        limit: 1,
+      );
       if (custRows.isEmpty) throw Exception('Account not available.');
 
       // 2. Verify address
-      final addrRows = await txn.query('customer_addresses',
-          where: 'id = ? AND customer_id = ?',
-          whereArgs: [addressId, customerId], limit: 1);
+      final addrRows = await txn.query(
+        'customer_addresses',
+        where: 'id = ? AND customer_id = ?',
+        whereArgs: [addressId, customerId],
+        limit: 1,
+      );
       if (addrRows.isEmpty) throw Exception('Delivery address not found.');
       final address = CustomerAddressModel.fromMap(addrRows.first);
 
@@ -51,7 +98,8 @@ class CheckoutService {
       final unavailable = details.where((d) => !d.isAvailable).toList();
       if (unavailable.isNotEmpty) {
         throw Exception(
-            'Some items are no longer available. Please review your cart.');
+          'Some items are no longer available. Please review your cart.',
+        );
       }
 
       // 5. Recalculate subtotal from DB — do not trust external values
@@ -69,15 +117,15 @@ class CheckoutService {
           throw Exception('Voucher is no longer valid.');
         }
         if (subtotal < promo.minOrderValue) {
-          throw Exception(
-              'Order does not meet minimum spend for voucher.');
+          throw Exception('Order does not meet minimum spend for voucher.');
         }
         discountAmount = promo.calculateDiscount(subtotal);
         voucherCode = promo.code;
       }
 
       // 7. Total
-      final totalAmount = subtotal - discountAmount + deliveryFee;
+      final fee = await _getDeliveryFee(txn);
+      final totalAmount = subtotal - discountAmount + fee;
       if (totalAmount < 0) throw Exception('Order total cannot be negative.');
 
       // 8. Generate order code
@@ -101,7 +149,7 @@ class CheckoutService {
             : deliveryNote?.trim(),
         'subtotal': subtotal,
         'discount_amount': discountAmount,
-        'delivery_fee': deliveryFee,
+        'delivery_fee': fee,
         'total_amount': totalAmount,
         'promotion_id': promotionId,
         'voucher_code': voucherCode,
@@ -156,10 +204,13 @@ class CheckoutService {
       }
 
       // 14. Clear cart
-      await txn.rawDelete('''
+      await txn.rawDelete(
+        '''
         DELETE FROM cart_items WHERE cart_id IN
           (SELECT id FROM carts WHERE customer_id = ?)
-      ''', [customerId]);
+      ''',
+        [customerId],
+      );
 
       return orderId;
     });

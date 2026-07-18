@@ -19,7 +19,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  
+
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   UserRole _selectedRole = UserRole.customer;
@@ -88,8 +88,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     // Basic email format check
-    if (!RegExp(r'^[\w\-\.]+@([\w\-]+\.)+[\w\-]{2,4}$')
-        .hasMatch(email)) {
+    if (!RegExp(r'^[\w\-\.]+@([\w\-]+\.)+[\w\-]{2,4}$').hasMatch(email)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please enter a valid email address.'),
@@ -226,15 +225,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Create Account',
-              style: AppTextStyles.pageTitle,
-            ),
+            Text('Create Account', style: AppTextStyles.pageTitle),
             const SizedBox(height: 4),
-            Text(
-              'Join BrewMate today',
-              style: AppTextStyles.subtitle,
-            ),
+            Text('Join BrewMate today', style: AppTextStyles.subtitle),
           ],
         ),
       ],
@@ -490,11 +483,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               color: AppColors.accent.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              Icons.info_outline,
-              color: AppColors.accent,
-              size: 16,
-            ),
+            child: Icon(Icons.info_outline, color: AppColors.accent, size: 16),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -535,10 +524,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                 ),
               )
-            : Text(
-                'Create Account',
-                style: AppTextStyles.button,
-              ),
+            : Text('Create Account', style: AppTextStyles.button),
       ),
     );
   }
@@ -549,9 +535,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       children: [
         Text(
           'Already have an account? ',
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: AppColors.textMuted,
-          ),
+          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
         ),
         GestureDetector(
           onTap: _onSignIn,

@@ -30,10 +30,12 @@ class AuthProvider extends ChangeNotifier {
   bool get isInitializing => _isInitializing;
   bool get isLoggedIn => _currentUser != null || _currentEmployee != null;
   bool get isCustomer => _accountType == 'customer';
-  bool get isStaff => _accountType == 'employee' &&
+  bool get isStaff =>
+      _accountType == 'employee' &&
       (_currentRole == 'staff' || _currentRole == 'manager');
   bool get isAdmin => _accountType == 'employee' && _currentRole == 'admin';
-  String get displayName => _currentUser?.fullName ?? _currentEmployee?.fullName ?? '';
+  String get displayName =>
+      _currentUser?.fullName ?? _currentEmployee?.fullName ?? '';
   String? get errorMessage => _errorMessage;
 
   // ── Initialize (auto-login from saved session) ─────────────────────────
@@ -116,10 +118,16 @@ class AuthProvider extends ChangeNotifier {
 
   // ── Staff Login ────────────────────────────────────────────────────────
 
-  Future<bool> staffLogin({required String input, required String password}) async {
+  Future<bool> staffLogin({
+    required String input,
+    required String password,
+  }) async {
     _setLoading(true);
     _clearError();
-    final result = await _authService.loginEmployee(input: input, password: password);
+    final result = await _authService.loginEmployee(
+      input: input,
+      password: password,
+    );
     if (result.isSuccess) {
       _currentEmployee = result.employee;
       _currentUser = null;
@@ -137,13 +145,20 @@ class AuthProvider extends ChangeNotifier {
   // ── Register ───────────────────────────────────────────────────────────
 
   Future<bool> register({
-    required String name, required String email, required String phone,
-    required String password, required String role,
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String role,
   }) async {
     _setLoading(true);
     _clearError();
     final result = await _authService.register(
-        fullName: name, email: email, phone: phone, password: password);
+      fullName: name,
+      email: email,
+      phone: phone,
+      password: password,
+    );
     if (result.isSuccess) {
       _setLoading(false);
       return true;
@@ -167,6 +182,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void clearError() => _clearError();
-  void _setLoading(bool v) { _isLoading = v; notifyListeners(); }
-  void _clearError() { _errorMessage = null; notifyListeners(); }
+  void _setLoading(bool v) {
+    _isLoading = v;
+    notifyListeners();
+  }
+
+  void _clearError() {
+    _errorMessage = null;
+    notifyListeners();
+  }
 }

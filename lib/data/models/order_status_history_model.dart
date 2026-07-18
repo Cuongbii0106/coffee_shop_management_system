@@ -8,14 +8,19 @@ class OrderStatusHistoryModel {
   final String createdAt;
 
   const OrderStatusHistoryModel({
-    this.id, required this.orderId, this.fromStatus,
-    required this.toStatus, this.employeeId, this.note,
+    this.id,
+    required this.orderId,
+    this.fromStatus,
+    required this.toStatus,
+    this.employeeId,
+    this.note,
     required this.createdAt,
   });
 
   factory OrderStatusHistoryModel.fromMap(Map<String, dynamic> map) {
     return OrderStatusHistoryModel(
-      id: map['id'] as int?, orderId: map['order_id'] as int,
+      id: map['id'] as int?,
+      orderId: map['order_id'] as int,
       fromStatus: map['from_status'] as String?,
       toStatus: map['to_status'] as String,
       employeeId: map['employee_id'] as int?,
@@ -26,9 +31,13 @@ class OrderStatusHistoryModel {
 
   Map<String, dynamic> toMap() {
     return {
-      if (id != null) 'id': id, 'order_id': orderId,
-      'from_status': fromStatus, 'to_status': toStatus,
-      'employee_id': employeeId, 'note': note, 'created_at': createdAt,
+      if (id != null) 'id': id,
+      'order_id': orderId,
+      'from_status': fromStatus,
+      'to_status': toStatus,
+      'employee_id': employeeId,
+      'note': note,
+      'created_at': createdAt,
     };
   }
 }
