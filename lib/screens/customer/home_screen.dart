@@ -87,19 +87,18 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   }
 
   void _onNavItemTapped(int index) {
-    if (index == 2) {
-      Navigator.pushNamed(context, '/cart');
-    } else if (index == 0) {
+    if (index == 0) {
       setState(() {
         _selectedNavIndex = index;
       });
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Coming soon'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    } else if (index == 1) {
+      Navigator.pushNamed(context, '/product-search');
+    } else if (index == 2) {
+      Navigator.pushNamed(context, '/cart');
+    } else if (index == 3) {
+      Navigator.pushNamed(context, '/order-history');
+    } else if (index == 4) {
+      Navigator.pushNamed(context, '/profile');
     }
   }
 
@@ -124,12 +123,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     _buildCategoryList(),
                     const SizedBox(height: 24),
                     _buildSectionTitle('Featured Drinks', onSeeAll: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Coming soon'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      Navigator.pushNamed(context, '/product-search');
                     }),
                     const SizedBox(height: 16),
                     _buildProductGrid(),
@@ -266,6 +260,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           Expanded(
             child: TextField(
               style: AppTextStyles.input,
+              readOnly: true,
+              onTap: () {
+                Navigator.pushNamed(context, '/product-search');
+              },
               decoration: InputDecoration(
                 hintText: 'Search your favorite drink...',
                 hintStyle: AppTextStyles.inputHint,
@@ -275,12 +273,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           ),
           GestureDetector(
             onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Coming soon'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+              Navigator.pushNamed(context, '/product-search');
             },
             child: Container(
               width: 48,

@@ -1,31 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-
-class BankInfo {
-  final String name;
-  final String code;
-  final IconData icon;
-
-  const BankInfo({
-    required this.name,
-    required this.code,
-    required this.icon,
-  });
-}
-
-class OrderItem {
-  final String name;
-  final int quantity;
-  final double price;
-
-  const OrderItem({
-    required this.name,
-    required this.quantity,
-    required this.price,
-  });
-}
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -35,58 +10,55 @@ class CheckoutScreen extends StatefulWidget {
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
-  final double _totalAmount = 23.00;
-  final String _orderNumber = '1024';
-  final String _accountName = 'BREWMATE COFFEE';
-  final String _accountNumber = '1234567890';
-  final String _customerName = 'Sarah Johnson';
-  final String _customerPhone = '+1 234 567 8900';
-  final String _customerAddress = '123 Coffee Street, Hanoi';
+  final String _receiverName = 'Sarah Johnson';
+  final String _receiverPhone = '+1 234 567 8900';
+  final String _deliveryAddress = '123 Coffee Street, Downtown, Hanoi';
+  final String _deliveryNote = 'Please leave at the reception desk.';
+  final double _subtotal = 23.00;
+  final double _discount = 2.30;
+  final double _deliveryFee = 1.50;
+  final String _selectedVoucher = 'BREW2FREE';
 
-  String _selectedBankCode = 'vietcombank';
+  String _selectedPayment = 'Cash';
+  String _selectedDelivery = 'Standard';
 
-  final List<BankInfo> _banks = const [
-    BankInfo(
-      name: 'Vietcombank',
-      code: 'vietcombank',
-      icon: Icons.account_balance,
-    ),
-    BankInfo(
-      name: 'Techcombank',
-      code: 'techcombank',
-      icon: Icons.account_balance,
-    ),
-    BankInfo(
-      name: 'MB Bank',
-      code: 'mbbank',
-      icon: Icons.account_balance,
-    ),
-    BankInfo(
-      name: 'BIDV',
-      code: 'bidv',
-      icon: Icons.account_balance,
-    ),
+  final List<Map<String, dynamic>> _orderItems = const [
+    {
+      'name': 'Hazelnut Cappuccino',
+      'qty': 1,
+      'price': 6.20,
+      'image':
+          'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=200',
+    },
+    {
+      'name': 'Classic Latte',
+      'qty': 2,
+      'price': 11.00,
+      'image':
+          'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=200',
+    },
+    {
+      'name': 'Vanilla Cold Brew',
+      'qty': 1,
+      'price': 5.80,
+      'image':
+          'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=200',
+    },
   ];
 
-  final List<OrderItem> _orderItems = const [
-    OrderItem(name: 'Hazelnut Cappuccino', quantity: 1, price: 6.20),
-    OrderItem(name: 'Classic Latte', quantity: 2, price: 11.00),
-    OrderItem(name: 'Vanilla Cold Brew', quantity: 1, price: 5.80),
+  final List<_PaymentMethod> _paymentMethods = const [
+    _PaymentMethod('Cash', Icons.money_outlined),
+    _PaymentMethod('Bank Transfer', Icons.account_balance_outlined),
+    _PaymentMethod('Card', Icons.credit_card_outlined),
+    _PaymentMethod('E-wallet', Icons.account_balance_wallet_outlined),
   ];
 
-  String get _selectedBankName {
-    return _banks
-        .firstWhere((bank) => bank.code == _selectedBankCode)
-        .name;
-  }
+  final List<_DeliveryOption> _deliveryOptions = const [
+    _DeliveryOption('Standard', '20-30 min', 1.50),
+    _DeliveryOption('Express', '10-15 min', 3.00),
+  ];
 
-  String get _transferContent => 'BREW ORDER $_orderNumber';
-
-  void _onBankSelected(String code) {
-    setState(() {
-      _selectedBankCode = code;
-    });
-  }
+  double get _total => _subtotal - _discount + _deliveryFee;
 
   void _onBack() {
     if (Navigator.canPop(context)) {
@@ -96,53 +68,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
-  void _onEditAddress() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Edit address coming soon'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primary,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+  void _onChangeAddress() {
+    Navigator.pushNamed(context, '/address-management');
   }
 
-  void _copyToClipboard(String text, String label) {
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Copied $label'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primary,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+  void _onSelectVoucher() {
+    Navigator.pushNamed(context, '/voucher-selection');
   }
 
-  void _onConfirmOrder() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Order placed successfully'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.success,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (!mounted) return;
+  void _onPlaceOrder() {
+    if (_selectedPayment == 'Bank Transfer') {
+      Navigator.pushNamed(context, '/payment');
+    } else {
       Navigator.pushNamed(context, '/order-success');
-    });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      resizeToAvoidBottomInset: true,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -154,21 +99,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildHeader(),
-                    const SizedBox(height: 24),
-                    _buildDeliveryInfoCard(),
                     const SizedBox(height: 20),
-                    _buildOrderSummaryCard(),
-                    const SizedBox(height: 20),
-                    _buildPaymentMethodSection(),
-                    const SizedBox(height: 20),
-                    _buildBankTransferInfoCard(),
+                    _buildOrderItemsCard(),
                     const SizedBox(height: 16),
-                    _buildNoteBox(),
+                    _buildDeliveryInfoCard(),
+                    const SizedBox(height: 16),
+                    _buildDeliveryOptionsCard(),
+                    const SizedBox(height: 16),
+                    _buildVoucherCard(),
+                    const SizedBox(height: 16),
+                    _buildPaymentMethodCard(),
+                    const SizedBox(height: 16),
+                    _buildPriceBreakdownCard(),
                   ],
                 ),
               ),
             ),
-            _buildBottomConfirmButton(),
+            _buildPlaceOrderButton(),
           ],
         ),
       ),
@@ -194,11 +141,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.arrow_back,
-              color: AppColors.text,
-              size: 22,
-            ),
+            child:
+                const Icon(Icons.arrow_back, color: AppColors.text, size: 22),
           ),
         ),
         const SizedBox(width: 16),
@@ -213,87 +157,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _buildDeliveryInfoCard() {
+  Widget _buildOrderItemsCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Delivery Information',
-                style: AppTextStyles.labelLarge.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              GestureDetector(
-                onTap: _onEditAddress,
-                child: Text(
-                  'Edit',
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _buildDeliveryRow(Icons.person_outline, _customerName),
-          const SizedBox(height: 12),
-          _buildDeliveryRow(Icons.phone_outlined, _customerPhone),
-          const SizedBox(height: 12),
-          _buildDeliveryRow(Icons.location_on_outlined, _customerAddress),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDeliveryRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: AppColors.input,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            icon,
-            color: AppColors.primary,
-            size: 18,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.text,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildOrderSummaryCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(24),
@@ -310,173 +176,163 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         children: [
           Text(
             'Order Summary',
-            style: AppTextStyles.labelLarge.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           ..._orderItems.map((item) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.network(
+                        item['image'] as String,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            width: 48,
+                            height: 48,
+                            color: AppColors.muted,
+                            child: const Icon(Icons.coffee,
+                                size: 24, color: AppColors.textMuted),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        item.quantity > 1
-                            ? '${item.name} × ${item.quantity}'
-                            : item.name,
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.text,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item['name'] as String,
+                            style: AppTextStyles.labelMedium.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            '×${item['qty']}',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Text(
-                      '\$${(item.price * item.quantity).toStringAsFixed(2)}',
+                      '\$${(item['price'] as double).toStringAsFixed(2)}',
                       style: AppTextStyles.labelMedium.copyWith(
-                        color: AppColors.text,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               )),
-          const SizedBox(height: 8),
-          const Divider(color: AppColors.muted, height: 1),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Total',
-                style: AppTextStyles.labelLarge.copyWith(
-                  fontWeight: FontWeight.w700,
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.input,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.edit_note,
+                    color: AppColors.textMuted, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    style: AppTextStyles.bodyMedium,
+                    decoration: InputDecoration(
+                      hintText: 'Add a note for your order...',
+                      hintStyle: AppTextStyles.inputHint.copyWith(fontSize: 13),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
                 ),
-              ),
-              Text(
-                '\$${_totalAmount.toStringAsFixed(2)}',
-                style: AppTextStyles.sectionTitle.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildPaymentMethodSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Payment Method',
-          style: AppTextStyles.labelLarge.copyWith(
-            fontWeight: FontWeight.w700,
+  Widget _buildDeliveryInfoCard() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
-        ),
-        const SizedBox(height: 14),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.5,
-          children: _banks.map((bank) => _buildBankCard(bank)).toList(),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Delivery Info',
+                style: AppTextStyles.labelLarge.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              GestureDetector(
+                onTap: _onChangeAddress,
+                child: Text(
+                  'Change',
+                  style: AppTextStyles.labelMedium.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _buildInfoRow(Icons.person_outline, _receiverName),
+          const SizedBox(height: 10),
+          _buildInfoRow(Icons.phone_outlined, _receiverPhone),
+          const SizedBox(height: 10),
+          _buildInfoRow(Icons.location_on_outlined, _deliveryAddress),
+          const SizedBox(height: 10),
+          _buildInfoRow(Icons.note_outlined, _deliveryNote),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, color: AppColors.textMuted, size: 18),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            text,
+            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.text),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildBankCard(BankInfo bank) {
-    final isSelected = bank.code == _selectedBankCode;
-    return GestureDetector(
-      onTap: () => _onBankSelected(bank.code),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.muted,
-            width: isSelected ? 2 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withValues(alpha: isSelected ? 0.1 : 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.primary.withValues(alpha: 0.1)
-                    : AppColors.input,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                bank.icon,
-                color: isSelected ? AppColors.primary : AppColors.textMuted,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    bank.name,
-                    style: AppTextStyles.labelMedium.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.text,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Bank Transfer',
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (isSelected)
-              Container(
-                width: 22,
-                height: 22,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check,
-                  color: AppColors.white,
-                  size: 14,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBankTransferInfoCard() {
+  Widget _buildDeliveryOptionsCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(24),
@@ -492,126 +348,332 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Bank Transfer Information',
-            style: AppTextStyles.labelLarge.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            'Delivery Option',
+            style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 16),
-          _buildInfoRow('Account Name', _accountName, null, null),
-          const SizedBox(height: 12),
-          _buildInfoRow(
-            'Account Number',
-            _accountNumber,
-            () => _copyToClipboard(_accountNumber, 'account number'),
-            Icons.copy,
-          ),
-          const SizedBox(height: 12),
-          _buildInfoRow('Bank', _selectedBankName, null, null),
-          const SizedBox(height: 12),
-          _buildInfoRow(
-            'Amount',
-            '\$${_totalAmount.toStringAsFixed(2)}',
-            null,
-            null,
-            valueColor: AppColors.primary,
-          ),
-          const SizedBox(height: 12),
-          _buildInfoRow(
-            'Transfer Content',
-            _transferContent,
-            () => _copyToClipboard(_transferContent, 'transfer content'),
-            Icons.copy,
-          ),
+          const SizedBox(height: 14),
+          ..._deliveryOptions.map((option) {
+            final isSelected = option.name == _selectedDelivery;
+            return GestureDetector(
+              onTap: () => setState(() => _selectedDelivery = option.name),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppColors.primary.withValues(alpha: 0.05)
+                      : AppColors.input,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isSelected ? AppColors.primary : AppColors.muted,
+                    width: isSelected ? 2 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      option.name == 'Express'
+                          ? Icons.delivery_dining
+                          : Icons.local_shipping_outlined,
+                      color: isSelected ? AppColors.primary : AppColors.textMuted,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            option.name,
+                            style: AppTextStyles.labelMedium.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                            ),
+                          ),
+                          Text(
+                            'Est. ${option.eta}',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      option.name == 'Standard'
+                          ? 'Free'
+                          : '+\$${option.fee.toStringAsFixed(2)}',
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: isSelected ? AppColors.primary : AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected ? AppColors.primary : AppColors.muted,
+                          width: 2,
+                        ),
+                      ),
+                      child: isSelected
+                          ? Container(
+                              margin: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.primary,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(
-    String label,
-    String value,
-    VoidCallback? onCopy,
-    IconData? copyIcon, {
-    Color? valueColor,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
+  Widget _buildVoucherCard() {
+    return GestureDetector(
+      onTap: _onSelectVoucher,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.local_offer,
+                color: AppColors.success,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Voucher',
+                    style: AppTextStyles.labelMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    _selectedVoucher.isEmpty
+                        ? 'Select a voucher'
+                        : _selectedVoucher,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: _selectedVoucher.isEmpty
+                          ? AppColors.textMuted
+                          : AppColors.success,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.input,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Select',
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.textMuted,
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentMethodCard() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Payment Method',
+            style:
+                AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          ..._paymentMethods.map((method) {
+            final isSelected = method.name == _selectedPayment;
+            return GestureDetector(
+              onTap: () => setState(() => _selectedPayment = method.name),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.input,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color:
+                        isSelected ? AppColors.primary : Colors.transparent,
+                    width: isSelected ? 2 : 0,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(method.icon,
+                        color: isSelected
+                            ? AppColors.primary
+                            : AppColors.textMuted,
+                        size: 22),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        method.name,
+                        style: AppTextStyles.labelMedium.copyWith(
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: AppColors.text,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.textMuted,
+                          width: 2,
+                        ),
+                      ),
+                      child: isSelected
+                          ? Container(
+                              margin: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.primary,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPriceBreakdownCard() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          _buildPriceRow('Subtotal', '\$${_subtotal.toStringAsFixed(2)}'),
+          const SizedBox(height: 8),
+          _buildPriceRow('Discount',
+              '-\$${_discount.toStringAsFixed(2)}',
+              valueColor: AppColors.success),
+          const SizedBox(height: 8),
+          _buildPriceRow(
+              'Delivery Fee', '\$${_deliveryFee.toStringAsFixed(2)}'),
+          const SizedBox(height: 12),
+          const Divider(color: AppColors.muted, height: 1),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               Text(
-                value,
-                style: AppTextStyles.labelMedium.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: valueColor ?? AppColors.text,
+                'Total',
+                style: AppTextStyles.sectionTitle.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                '\$${_total.toStringAsFixed(2)}',
+                style: AppTextStyles.sectionTitle.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
                 ),
               ),
             ],
           ),
-        ),
-        if (onCopy != null && copyIcon != null)
-          GestureDetector(
-            onTap: onCopy,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.input,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                copyIcon,
-                color: AppColors.primary,
-                size: 18,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildNoteBox() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.input,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.info_outline,
-            color: AppColors.textMuted,
-            size: 20,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Please transfer the exact amount and use the transfer content above so we can confirm your order faster.',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textMuted,
-                height: 1.4,
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildBottomConfirmButton() {
+  Widget _buildPriceRow(String label, String value, {Color? valueColor}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label,
+            style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textMuted)),
+        Text(value,
+            style: AppTextStyles.labelMedium.copyWith(
+                fontWeight: FontWeight.w600,
+                color: valueColor ?? AppColors.text)),
+      ],
+    );
+  }
+
+  Widget _buildPlaceOrderButton() {
     return Container(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -635,7 +697,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           width: double.infinity,
           height: 58,
           child: ElevatedButton(
-            onPressed: _onConfirmOrder,
+            onPressed: _onPlaceOrder,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.white,
@@ -645,7 +707,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
             child: Text(
-              'Confirm Order · \$${_totalAmount.toStringAsFixed(2)}',
+              'Place Order · \$${_total.toStringAsFixed(2)}',
               style: AppTextStyles.button.copyWith(
                 fontSize: 16,
                 color: AppColors.white,
@@ -656,4 +718,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
     );
   }
+}
+
+class _PaymentMethod {
+  final String name;
+  final IconData icon;
+  const _PaymentMethod(this.name, this.icon);
+}
+
+class _DeliveryOption {
+  final String name;
+  final String eta;
+  final double fee;
+  const _DeliveryOption(this.name, this.eta, this.fee);
 }
