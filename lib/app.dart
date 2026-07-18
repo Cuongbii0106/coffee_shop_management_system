@@ -26,6 +26,7 @@ import 'screens/customer/forgot_password_screen.dart';
 import 'screens/customer/enter_otp_screen.dart';
 import 'screens/customer/reset_password_screen.dart';
 import 'screens/admin/admin_navigation_holder.dart';
+import 'screens/staff/staff_navigation_holder.dart';
 
 class BrewMateApp extends StatelessWidget {
   const BrewMateApp({super.key});
