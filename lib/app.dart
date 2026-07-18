@@ -9,6 +9,7 @@ import 'screens/customer/product_detail_screen.dart';
 import 'screens/customer/cart_screen.dart';
 import 'screens/customer/checkout_screen.dart';
 import 'screens/admin/admin_navigation_holder.dart';
+import 'screens/staff/staff_navigation_holder.dart';
 
 class BrewMateApp extends StatelessWidget {
   const BrewMateApp({super.key});
