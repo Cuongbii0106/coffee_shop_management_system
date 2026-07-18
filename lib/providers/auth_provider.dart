@@ -1,32 +1,64 @@
 import 'package:flutter/material.dart';
-import '../models/user_model.dart';
+import '../core/session/session_manager.dart';
+import '../data/models/customer_model.dart';
+import '../data/repositories/customer_repository.dart';
 import '../services/auth_service.dart';
 
+/// Manages authentication state for the entire app.
+///
+/// Used by AuthGate to decide which screen to show.
 class AuthProvider extends ChangeNotifier {
-  final _authService = AuthService();
+  final AuthService _authService = AuthService();
+  final CustomerRepository _customerRepo = CustomerRepository();
 
-  UserModel? _currentUser;
+  CustomerModel? _currentUser;
   bool _isLoading = false;
+  bool _isInitializing = true;
   String? _errorMessage;
 
-  UserModel? get currentUser => _currentUser;
+  CustomerModel? get currentUser => _currentUser;
   bool get isLoading => _isLoading;
+  bool get isInitializing => _isInitializing;
   bool get isLoggedIn => _currentUser != null;
   String? get errorMessage => _errorMessage;
 
-  // ── Initialize (auto-login) ───────────────────────────────────────────────
+  // ── Initialize (auto-login from saved session) ─────────────────────────
+
   Future<void> initialize() async {
     _setLoading(true);
     try {
-      _currentUser = await _authService.getCurrentUser();
+      final customerId = await SessionManager.getCustomerId();
+      if (customerId != null) {
+        final customer = await _customerRepo.findById(customerId);
+        if (customer != null && customer.isActive) {
+          _currentUser = customer;
+        } else {
+          // Customer deleted, locked, or disabled — clear session
+          await SessionManager.clearSession();
+          _currentUser = null;
+        }
+      }
     } catch (_) {
       _currentUser = null;
     } finally {
+      _isInitializing = false;
       _setLoading(false);
     }
   }
 
-  // ── Login ─────────────────────────────────────────────────────────────────
+  // ── Refresh current user from DB ───────────────────────────────────────
+
+  Future<void> refreshUser() async {
+    if (_currentUser == null) return;
+    final fresh = await _customerRepo.findById(_currentUser!.id!);
+    if (fresh != null) {
+      _currentUser = fresh;
+      notifyListeners();
+    }
+  }
+
+  // ── Login (email or phone) ─────────────────────────────────────────────
+
   Future<bool> login({
     required String email,
     required String password,
@@ -35,12 +67,12 @@ class AuthProvider extends ChangeNotifier {
     _clearError();
 
     final result = await _authService.login(
-      email: email,
+      input: email,
       password: password,
     );
 
     if (result.isSuccess) {
-      _currentUser = result.user;
+      _currentUser = result.customer;
       _setLoading(false);
       return true;
     } else {
@@ -50,7 +82,8 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // ── Register ──────────────────────────────────────────────────────────────
+  // ── Register ───────────────────────────────────────────────────────────
+
   Future<bool> register({
     required String name,
     required String email,
@@ -62,15 +95,13 @@ class AuthProvider extends ChangeNotifier {
     _clearError();
 
     final result = await _authService.register(
-      name: name,
+      fullName: name,
       email: email,
       phone: phone,
       password: password,
-      role: role,
     );
 
     if (result.isSuccess) {
-      _currentUser = result.user;
       _setLoading(false);
       return true;
     } else {
@@ -80,7 +111,8 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // ── Logout ────────────────────────────────────────────────────────────────
+  // ── Logout ─────────────────────────────────────────────────────────────
+
   Future<void> logout() async {
     _setLoading(true);
     await _authService.logout();
@@ -88,7 +120,8 @@ class AuthProvider extends ChangeNotifier {
     _setLoading(false);
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  // ── Helpers ────────────────────────────────────────────────────────────
+
   void clearError() => _clearError();
 
   void _setLoading(bool value) {

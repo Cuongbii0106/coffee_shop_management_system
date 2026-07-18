@@ -1,31 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/session/session_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-
-class BankInfo {
-  final String name;
-  final String code;
-  final IconData icon;
-
-  const BankInfo({
-    required this.name,
-    required this.code,
-    required this.icon,
-  });
-}
-
-class OrderItem {
-  final String name;
-  final int quantity;
-  final double price;
-
-  const OrderItem({
-    required this.name,
-    required this.quantity,
-    required this.price,
-  });
-}
+import '../../data/models/order_model.dart';
+import '../../data/repositories/order_repository.dart';
+import '../../domain/services/payment_service.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key});
@@ -35,65 +15,101 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  final double _totalAmount = 23.00;
-  final String _orderNumber = '1024';
-  final String _accountName = 'BREWMATE COFFEE';
-  final String _accountNumber = '1234567890';
+  final OrderRepository _orderRepo = OrderRepository();
+  final PaymentService _paymentService = PaymentService();
 
-  String _selectedBankCode = 'vietcombank';
+  OrderModel? _order;
+  bool _isLoading = true;
+  bool _isConfirming = false;
+  String? _error;
+  int? _orderId;
+  int? _customerId;
 
-  final List<BankInfo> _banks = const [
-    BankInfo(
-      name: 'Vietcombank',
-      code: 'vietcombank',
-      icon: Icons.account_balance,
-    ),
-    BankInfo(
-      name: 'Techcombank',
-      code: 'techcombank',
-      icon: Icons.account_balance,
-    ),
-    BankInfo(
-      name: 'MB Bank',
-      code: 'mbbank',
-      icon: Icons.account_balance,
-    ),
-    BankInfo(
-      name: 'BIDV',
-      code: 'bidv',
-      icon: Icons.account_balance,
-    ),
-  ];
+  // Local demo bank info — single source
+  static const _bankName = 'BrewMate Coffee';
+  static const _bankAccount = '1234567890';
+  static const _bankBank = 'Vietcombank';
 
-  final List<OrderItem> _orderItems = const [
-    OrderItem(name: 'Hazelnut Cappuccino', quantity: 1, price: 6.20),
-    OrderItem(name: 'Classic Latte', quantity: 2, price: 11.00),
-    OrderItem(name: 'Vanilla Cold Brew', quantity: 1, price: 5.80),
-  ];
-
-  String get _selectedBankName {
-    return _banks
-        .firstWhere((bank) => bank.code == _selectedBankCode)
-        .name;
-  }
-
-  String get _transferContent => 'BREW ORDER $_orderNumber';
-
-  void _onBankSelected(String code) {
-    setState(() {
-      _selectedBankCode = code;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final cid = await SessionManager.getCustomerId();
+      if (cid == null) {
+        if (mounted) Navigator.pushReplacementNamed(context, '/login');
+        return;
+      }
+      final args = ModalRoute.of(context)?.settings.arguments;
+      final oid = args is int ? args : null;
+      if (oid == null) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _error = 'Order not found.';
+          });
+        }
+        return;
+      }
+      _customerId = cid;
+      _orderId = oid;
+      await _loadOrder();
     });
   }
 
-  void _onBack() {
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    } else {
-      Navigator.pushReplacementNamed(context, '/cart');
+  Future<void> _loadOrder() async {
+    try {
+      final order = await _orderRepo.getById(_orderId!, _customerId!);
+      if (!mounted) return;
+      if (order == null) {
+        setState(() {
+          _isLoading = false;
+          _error = 'Order not found.';
+        });
+        return;
+      }
+      setState(() {
+        _order = order;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _error = 'Failed to load payment info.';
+        });
+      }
     }
   }
 
-  void _copyToClipboard(String text, String label) {
+  void _onBack() {
+    Navigator.pushReplacementNamed(context, '/order-success',
+        arguments: _orderId);
+  }
+
+  Future<void> _onConfirm() async {
+    setState(() {
+      _isConfirming = true;
+      _error = null;
+    });
+    try {
+      final success = await _paymentService.confirmLocalPayment(
+          _orderId!, _customerId!);
+      if (!mounted) return;
+      if (success) {
+        Navigator.pushReplacementNamed(context, '/order-success',
+            arguments: _orderId);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isConfirming = false;
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  void _copy(String text, String label) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -106,28 +122,44 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  void _onConfirmPayment() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Payment confirmed'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.success,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (!mounted) return;
-      Navigator.pushNamed(context, '/order-success');
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null || _order == null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline,
+                    size: 48, color: AppColors.destructive),
+                const SizedBox(height: 16),
+                Text(
+                    _error ?? 'Something went wrong.',
+                    style: AppTextStyles.bodyMedium
+                        .copyWith(color: AppColors.destructive)),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                    onPressed: () => Navigator.pushReplacementNamed(
+                        context, '/home'),
+                    child: const Text('Go Home')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final order = _order!;
     return Scaffold(
       backgroundColor: AppColors.background,
-      resizeToAvoidBottomInset: true,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -140,18 +172,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   children: [
                     _buildHeader(),
                     const SizedBox(height: 24),
-                    _buildOrderSummaryCard(),
+                    _buildOrderCard(order),
                     const SizedBox(height: 20),
-                    _buildPaymentMethodSection(),
-                    const SizedBox(height: 20),
-                    _buildBankTransferInfoCard(),
-                    const SizedBox(height: 16),
-                    _buildPaymentNoteBox(),
+                    _buildBankInfo(order),
+                    const SizedBox(height: 12),
+                    _buildDemoNote(),
                   ],
                 ),
               ),
             ),
-            _buildBottomConfirmButton(),
+            _buildConfirmButton(),
           ],
         ),
       ),
@@ -159,44 +189,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Widget _buildHeader() {
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: _onBack,
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
+    return Row(children: [
+      GestureDetector(
+        onTap: _onBack,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
                   color: AppColors.primary.withValues(alpha: 0.08),
                   blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.arrow_back,
-              color: AppColors.text,
-              size: 22,
-            ),
+                  offset: const Offset(0, 2))
+            ],
           ),
+          child: const Icon(Icons.arrow_back,
+              color: AppColors.text, size: 22),
         ),
-        const SizedBox(width: 16),
-        Text(
-          'Payment',
+      ),
+      const SizedBox(width: 16),
+      Text('Payment',
           style: AppTextStyles.sectionTitle.copyWith(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
+              fontSize: 20, fontWeight: FontWeight.bold)),
+    ]);
   }
 
-  Widget _buildOrderSummaryCard() {
+  Widget _buildOrderCard(OrderModel order) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -204,182 +224,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
+              color: AppColors.primary.withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 4))
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Order Summary',
-            style: AppTextStyles.labelLarge.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ..._orderItems.map((item) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.quantity > 1
-                            ? '${item.name} × ${item.quantity}'
-                            : item.name,
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.text,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '\$${(item.price * item.quantity).toStringAsFixed(2)}',
-                      style: AppTextStyles.labelMedium.copyWith(
-                        color: AppColors.text,
-                      ),
-                    ),
-                  ],
-                ),
-              )),
+          Text('Order Summary',
+              style: AppTextStyles.labelLarge
+                  .copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14),
+          _infoRow('Order Code', order.orderCode),
           const SizedBox(height: 8),
-          const Divider(color: AppColors.muted, height: 1),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Total',
-                style: AppTextStyles.labelLarge.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                '\$${_totalAmount.toStringAsFixed(2)}',
-                style: AppTextStyles.sectionTitle.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+          _infoRow(
+              'Total', '${(order.totalAmount ~/ 1000)}k',
+              valueStyle: AppTextStyles.labelLarge.copyWith(
                   color: AppColors.primary,
-                ),
-              ),
-            ],
-          ),
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          _infoRow('Method', order.paymentMethod),
+          const SizedBox(height: 8),
+          _infoRow('Status', order.paymentStatus),
         ],
       ),
     );
   }
 
-  Widget _buildPaymentMethodSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Payment Method',
-          style: AppTextStyles.labelLarge.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 14),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.5,
-          children: _banks.map((bank) => _buildBankCard(bank)).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBankCard(BankInfo bank) {
-    final isSelected = bank.code == _selectedBankCode;
-    return GestureDetector(
-      onTap: () => _onBankSelected(bank.code),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.muted,
-            width: isSelected ? 2 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withValues(alpha: isSelected ? 0.1 : 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.primary.withValues(alpha: 0.1)
-                    : AppColors.input,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                bank.icon,
-                color: isSelected ? AppColors.primary : AppColors.textMuted,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    bank.name,
-                    style: AppTextStyles.labelMedium.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.text,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Bank Transfer',
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (isSelected)
-              Container(
-                width: 22,
-                height: 22,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check,
-                  color: AppColors.white,
-                  size: 14,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBankTransferInfoCard() {
+  Widget _buildBankInfo(OrderModel order) {
+    final content = 'BREW ORDER ${order.orderCode}';
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -387,151 +261,151 @@ class _PaymentScreenState extends State<PaymentScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
+              color: AppColors.primary.withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 4))
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Bank Transfer Information',
-            style: AppTextStyles.labelLarge.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Text('Bank Transfer Information',
+              style: AppTextStyles.labelLarge
+                  .copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
-          _buildInfoRow('Account Name', _accountName, null, null),
+          _copyRow('Account', _bankName, null),
           const SizedBox(height: 12),
-          _buildInfoRow(
-            'Account Number',
-            _accountNumber,
-            () => _copyToClipboard(_accountNumber, 'account number'),
-            Icons.copy,
-          ),
+          _copyRow('Account No.', _bankAccount,
+              () => _copy(_bankAccount, 'account number')),
           const SizedBox(height: 12),
-          _buildInfoRow('Bank', _selectedBankName, null, null),
+          _copyRow('Bank', _bankBank, null),
           const SizedBox(height: 12),
-          _buildInfoRow(
-            'Amount',
-            '\$${_totalAmount.toStringAsFixed(2)}',
-            null,
-            null,
-            valueColor: AppColors.primary,
-          ),
+          _copyRow('Amount', '${(order.totalAmount ~/ 1000)}k',
+              null,
+              valueColor: AppColors.primary),
           const SizedBox(height: 12),
-          _buildInfoRow(
-            'Transfer Content',
-            _transferContent,
-            () => _copyToClipboard(_transferContent, 'transfer content'),
-            Icons.copy,
-          ),
+          _copyRow('Content', content,
+              () => _copy(content, 'transfer content')),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(
-    String label,
-    String value,
-    VoidCallback? onCopy,
-    IconData? copyIcon, {
-    Color? valueColor,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: AppTextStyles.labelMedium.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: valueColor ?? AppColors.text,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (onCopy != null && copyIcon != null)
-          GestureDetector(
-            onTap: onCopy,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.input,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                copyIcon,
-                color: AppColors.primary,
-                size: 18,
-              ),
-            ),
-          ),
-      ],
-    );
+  Widget _infoRow(String label, String value, {TextStyle? valueStyle}) {
+    return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Text(label,
+          style: AppTextStyles.bodyMedium
+              .copyWith(color: AppColors.textMuted)),
+      Text(value,
+          style: valueStyle ??
+              AppTextStyles.labelMedium
+                  .copyWith(fontWeight: FontWeight.w600)),
+    ]);
   }
 
-  Widget _buildPaymentNoteBox() {
+  Widget _copyRow(String label, String value, VoidCallback? onCopy,
+      {Color? valueColor}) {
+    return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label,
+              style: AppTextStyles.labelSmall
+                  .copyWith(color: AppColors.textMuted)),
+          const SizedBox(height: 4),
+          Text(value,
+              style: AppTextStyles.labelMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: valueColor ?? AppColors.text)),
+        ]),
+      ),
+      if (onCopy != null)
+        GestureDetector(
+          onTap: onCopy,
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.input,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.copy,
+                color: AppColors.primary, size: 18),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _buildDemoNote() {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.input,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.info_outline,
-            color: AppColors.textMuted,
-            size: 20,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.info_outline,
+            color: AppColors.textMuted, size: 20),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'Demo payment – no real bank transaction. '
+            'Tap "Confirm Payment" to simulate a successful transfer.',
+            style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textMuted, height: 1.4),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Please transfer the exact amount and use the transfer content above so we can confirm your order faster.',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textMuted,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ]),
     );
   }
 
-  Widget _buildBottomConfirmButton() {
+  Widget _buildConfirmButton() {
+    final isPaid = _order?.paymentStatus == 'paid';
+    if (isPaid) {
+      return Container(
+        padding: EdgeInsets.fromLTRB(
+            24, 16, 24, 16 + MediaQuery.of(context).padding.bottom),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          boxShadow: [
+            BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                blurRadius: 16,
+                offset: const Offset(0, -4))
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            width: double.infinity,
+            height: 58,
+            child: ElevatedButton.icon(
+              onPressed: () => Navigator.pushReplacementNamed(
+                  context, '/order-success',
+                  arguments: _orderId),
+              icon: const Icon(Icons.check),
+              label: const Text('View Order'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.success,
+                foregroundColor: AppColors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Container(
       padding: EdgeInsets.fromLTRB(
-        24,
-        16,
-        24,
-        16 + MediaQuery.of(context).padding.bottom,
-      ),
+          24, 16, 24, 16 + MediaQuery.of(context).padding.bottom),
       decoration: BoxDecoration(
         color: AppColors.card,
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
+              color: AppColors.primary.withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, -4))
         ],
       ),
       child: SafeArea(
@@ -540,22 +414,28 @@ class _PaymentScreenState extends State<PaymentScreen> {
           width: double.infinity,
           height: 58,
           child: ElevatedButton(
-            onPressed: _onConfirmPayment,
+            onPressed: _isConfirming ? null : _onConfirm,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.white,
+              disabledBackgroundColor:
+                  AppColors.primary.withValues(alpha: 0.6),
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
+                  borderRadius: BorderRadius.circular(18)),
             ),
-            child: Text(
-              'Confirm Payment · \$${_totalAmount.toStringAsFixed(2)}',
-              style: AppTextStyles.button.copyWith(
-                fontSize: 16,
-                color: AppColors.white,
-              ),
-            ),
+            child: _isConfirming
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                            AppColors.white)))
+                : Text(
+                    'Confirm Payment · ${(_order?.totalAmount ?? 0) ~/ 1000}k',
+                    style: AppTextStyles.button.copyWith(
+                        fontSize: 16, color: AppColors.white)),
           ),
         ),
       ),

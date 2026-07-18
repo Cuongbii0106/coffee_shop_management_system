@@ -1,128 +1,184 @@
-import 'package:shared_preferences/shared_preferences.dart';
-import '../database/database_helper.dart';
-import '../models/user_model.dart';
+import '../core/security/password_hasher.dart';
+import '../core/session/session_manager.dart';
+import '../data/models/customer_model.dart';
+import '../data/repositories/auth_repository.dart';
 
+/// Business logic for authentication.
+///
+/// Coordinates between UI (Provider) → Repository → Database.
 class AuthService {
-  static const _keyUserId = 'auth_user_id';
-  static const _keyUserEmail = 'auth_user_email';
-  static const _keyUserRole = 'auth_user_role';
-  static const _keyUserName = 'auth_user_name';
+  final AuthRepository _repo = AuthRepository();
 
-  final _db = DatabaseHelper.instance;
+  // ── Register ───────────────────────────────────────────────────────────
 
-  // ── Register ─────────────────────────────────────────────────────────────
   Future<AuthResult> register({
-    required String name,
-    required String email,
+    required String fullName,
     required String phone,
+    required String email,
     required String password,
-    required String role, // 'customer' | 'staff'
   }) async {
     // Validate
-    if (name.trim().isEmpty) return AuthResult.error('Vui lòng nhập họ tên');
-    if (!_isValidEmail(email)) return AuthResult.error('Email không hợp lệ');
-    if (phone.trim().isEmpty) return AuthResult.error('Vui lòng nhập số điện thoại');
-    if (password.length < 6) return AuthResult.error('Mật khẩu phải có ít nhất 6 ký tự');
-
-    final normalizedEmail = email.toLowerCase().trim();
-
-    // Check duplicate
-    if (await _db.emailExists(normalizedEmail)) {
-      return AuthResult.error('Email này đã được đăng ký');
+    if (fullName.trim().isEmpty) {
+      return AuthResult.error('Full Name is required.');
+    }
+    if (!_isValidEmail(email)) {
+      return AuthResult.error('Please enter a valid email address.');
+    }
+    if (!_isValidPhone(phone)) {
+      return AuthResult.error('Please enter a valid phone number.');
+    }
+    if (password.length < 8) {
+      return AuthResult.error('Password must be at least 8 characters.');
     }
 
-    // Create user
-    final user = UserModel(
-      name: name.trim(),
-      email: normalizedEmail,
-      phone: phone.trim(),
-      passwordHash: _db.hashPassword(password),
-      role: role,
-      createdAt: DateTime.now(),
-    );
+    final normalizedEmail = email.toLowerCase().trim();
+    final trimmedPhone = phone.trim();
+
+    // Check duplicates
+    if (await _repo.emailExists(normalizedEmail)) {
+      return AuthResult.error('This email is already registered.');
+    }
+    if (await _repo.phoneExists(trimmedPhone)) {
+      return AuthResult.error('This phone number is already registered.');
+    }
 
     try {
-      final id = await _db.insertUser(user);
-      final savedUser = user.copyWith(id: id);
-      await _saveSession(savedUser);
-      return AuthResult.success(savedUser);
+      final customer = await _repo.registerCustomer(
+        fullName: fullName,
+        phone: trimmedPhone,
+        email: normalizedEmail,
+        password: password,
+      );
+      return AuthResult.success(customer);
     } catch (e) {
-      return AuthResult.error('Đăng ký thất bại. Vui lòng thử lại.');
+      return AuthResult.error('Registration failed. Please try again.');
     }
   }
 
-  // ── Login ─────────────────────────────────────────────────────────────────
+  // ── Login ──────────────────────────────────────────────────────────────
+
   Future<AuthResult> login({
-    required String email,
+    required String input, // email or phone
     required String password,
   }) async {
-    if (email.trim().isEmpty) return AuthResult.error('Vui lòng nhập email');
-    if (password.isEmpty) return AuthResult.error('Vui lòng nhập mật khẩu');
-
-    final normalizedEmail = email.toLowerCase().trim();
-    final user = await _db.getUserByEmail(normalizedEmail);
-
-    if (user == null) {
-      return AuthResult.error('Email hoặc mật khẩu không đúng');
+    if (input.trim().isEmpty) {
+      return AuthResult.error('Please enter your email or phone number.');
+    }
+    if (password.isEmpty) {
+      return AuthResult.error('Please enter your password.');
     }
 
-    final passwordHash = _db.hashPassword(password);
-    if (user.passwordHash != passwordHash) {
-      return AuthResult.error('Email hoặc mật khẩu không đúng');
+    final customer = await _repo.findCustomerByEmailOrPhone(input);
+
+    if (customer == null) {
+      return AuthResult.error(
+          'Incorrect Phone Number/Email or Password.');
     }
 
-    await _saveSession(user);
-    return AuthResult.success(user);
+    // Check account status
+    if (customer.isLocked) {
+      return AuthResult.error(
+          'This account has been locked. Please contact support.');
+    }
+    if (customer.isDisabled) {
+      return AuthResult.error(
+          'This account has been disabled. Please contact support.');
+    }
+
+    // Verify password
+    final isValid = PasswordHasher.verifyPassword(
+      password,
+      customer.passwordSalt,
+      customer.passwordHash,
+    );
+
+    if (!isValid) {
+      await _repo.incrementFailedAttempts(customer.id!);
+      return AuthResult.error(
+          'Incorrect Phone Number/Email or Password.');
+    }
+
+    // Success
+    await _repo.resetFailedAttempts(customer.id!);
+    await SessionManager.saveSession(
+      customerId: customer.id!,
+      role: 'customer',
+    );
+    return AuthResult.success(customer);
   }
 
-  // ── Logout ────────────────────────────────────────────────────────────────
+  // ── Get current user from session ──────────────────────────────────────
+
+  Future<CustomerModel?> getCurrentUser() async {
+    final id = await SessionManager.getCustomerId();
+    if (id == null) return null;
+    return await _repo.findById(id);
+  }
+
+  // ── Logout ─────────────────────────────────────────────────────────────
+
   Future<void> logout() async {
-    await _clearSession();
+    await SessionManager.clearSession();
   }
 
-  // ── Get current session user ──────────────────────────────────────────────
-  Future<UserModel?> getCurrentUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    final userId = prefs.getInt(_keyUserId);
-    if (userId == null) return null;
+  // ── Forgot password: check if account exists ───────────────────────────
 
-    // Re-fetch from DB to get latest data
-    return await _db.getUserById(userId);
+  Future<CustomerModel?> findAccountForReset(String input) async {
+    return await _repo.findCustomerByEmailOrPhone(input);
   }
 
-  // ── Session helpers ───────────────────────────────────────────────────────
-  Future<void> _saveSession(UserModel user) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyUserId, user.id!);
-    await prefs.setString(_keyUserEmail, user.email);
-    await prefs.setString(_keyUserRole, user.role);
-    await prefs.setString(_keyUserName, user.name);
+  // ── Create OTP ─────────────────────────────────────────────────────────
+
+  Future<String> createOtpForReset(CustomerModel customer) async {
+    final destination = customer.email;
+    return await _repo.createOtp(
+      customerId: customer.id!,
+      destination: destination,
+      purpose: 'reset_password',
+    );
   }
 
-  Future<void> _clearSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyUserId);
-    await prefs.remove(_keyUserEmail);
-    await prefs.remove(_keyUserRole);
-    await prefs.remove(_keyUserName);
+  // ── Reset password ─────────────────────────────────────────────────────
+
+  Future<void> resetPassword({
+    required int customerId,
+    required String newPassword,
+  }) async {
+    await _repo.resetPassword(
+      customerId: customerId,
+      newPassword: newPassword,
+    );
   }
 
-  // ── Validators ────────────────────────────────────────────────────────────
+  // ── Validators ─────────────────────────────────────────────────────────
+
   bool _isValidEmail(String email) {
-    return RegExp(r'^[\w\-\.]+@([\w\-]+\.)+[\w\-]{2,4}$').hasMatch(email);
+    return RegExp(r'^[\w\-\.]+@([\w\-]+\.)+[\w\-]{2,4}$')
+        .hasMatch(email.trim());
+  }
+
+  bool _isValidPhone(String phone) {
+    // Accept international format +XXXXXXXX or plain digits (7-15)
+    final trimmed = phone.trim();
+    return RegExp(r'^\+?\d{7,15}$').hasMatch(trimmed);
   }
 }
 
-// ── Result wrapper ────────────────────────────────────────────────────────────
+// ── Result wrapper ──────────────────────────────────────────────────────
+
 class AuthResult {
-  final UserModel? user;
+  final CustomerModel? customer;
   final String? errorMessage;
   final bool isSuccess;
 
-  const AuthResult._({this.user, this.errorMessage, required this.isSuccess});
+  const AuthResult._({
+    this.customer,
+    this.errorMessage,
+    required this.isSuccess,
+  });
 
-  factory AuthResult.success(UserModel user) =>
-      AuthResult._(user: user, isSuccess: true);
+  factory AuthResult.success(CustomerModel customer) =>
+      AuthResult._(customer: customer, isSuccess: true);
 
   factory AuthResult.error(String message) =>
       AuthResult._(errorMessage: message, isSuccess: false);

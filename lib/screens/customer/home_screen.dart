@@ -1,24 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-
-class Product {
-  final String name;
-  final double rating;
-  final double price;
-  final String? badge;
-  final String imageUrl;
-  bool isFavorite;
-
-  Product({
-    required this.name,
-    required this.rating,
-    required this.price,
-    this.badge,
-    required this.imageUrl,
-    this.isFavorite = false,
-  });
-}
+import '../../data/models/category_model.dart';
+import '../../data/models/product_model.dart';
+import '../../data/repositories/product_repository.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/cart_provider.dart';
 
 class CustomerHomeScreen extends StatefulWidget {
   const CustomerHomeScreen({super.key});
@@ -28,69 +16,92 @@ class CustomerHomeScreen extends StatefulWidget {
 }
 
 class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
-  final List<String> _categories = [
-    'All',
-    'Espresso',
-    'Latte',
-    'Cappuccino',
-    'Cold Brew',
-  ];
-  String _selectedCategory = 'All';
+  final ProductRepository _productRepo = ProductRepository();
+
+  List<CategoryModel> _categories = [];
+  List<ProductModel> _displayProducts = [];
+  int? _selectedCategoryId; // null = All
+  bool _isLoading = true;
+  String? _loadError;
   int _selectedNavIndex = 0;
-  final int _cartBadgeCount = 3;
+  // Cart badge is read from CartProvider in build
 
-  final List<Product> _products = [
-    Product(
-      name: 'Classic Latte',
-      rating: 4.8,
-      price: 4.50,
-      badge: 'Best Seller',
-      imageUrl: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400',
-    ),
-    Product(
-      name: 'Hazelnut Cappuccino',
-      rating: 4.6,
-      price: 5.20,
-      badge: 'New',
-      imageUrl: 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=400',
-    ),
-    Product(
-      name: 'Vanilla Cold Brew',
-      rating: 4.9,
-      price: 5.80,
-      badge: 'Popular',
-      imageUrl: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=400',
-    ),
-    Product(
-      name: 'Caramel Frappe',
-      rating: 4.5,
-      price: 6.00,
-      badge: 'Popular',
-      imageUrl: 'https://images.unsplash.com/photo-1578314675249-a6910f80cc39?w=400',
-    ),
-  ];
-
-  void _onCategorySelected(String category) {
-    setState(() {
-      _selectedCategory = category;
-    });
+  @override
+  void initState() {
+    super.initState();
+    _loadHomeData();
   }
 
-  void _onProductTap(Product product) {
-    Navigator.pushNamed(context, '/product-detail');
+  Future<void> _loadHomeData() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final categories = await _productRepo.getVisibleCategories();
+      // Products when "All" selected = featured, fallback to first few
+      var products = await _productRepo.getFeaturedProducts();
+      if (products.isEmpty) {
+        // Fallback: get products from first category
+        if (categories.isNotEmpty) {
+          products =
+              await _productRepo.getProductsByCategory(categories.first.id!);
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _categories = categories;
+          _displayProducts = products;
+          _selectedCategoryId = null;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadError = 'Failed to load products.';
+          _isLoading = false;
+        });
+      }
+    }
   }
 
-  void _onFavoriteTap(Product product) {
+  Future<void> _onCategorySelected(int? categoryId) async {
     setState(() {
-      product.isFavorite = !product.isFavorite;
+      _selectedCategoryId = categoryId;
+      _isLoading = true;
     });
+    try {
+      List<ProductModel> products;
+      if (categoryId == null) {
+        products = await _productRepo.getFeaturedProducts();
+        if (products.isEmpty && _categories.isNotEmpty) {
+          products = await _productRepo
+              .getProductsByCategory(_categories.first.id!);
+        }
+      } else {
+        products = await _productRepo.getProductsByCategory(categoryId);
+      }
+      if (mounted) {
+        setState(() {
+          _displayProducts = products;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  void _onProductTap(ProductModel product) {
+    Navigator.pushNamed(context, '/product-detail', arguments: product.id);
   }
 
   void _onNavItemTapped(int index) {
     if (index == 0) {
-      setState(() {
-        _selectedNavIndex = index;
-      });
+      setState(() => _selectedNavIndex = index);
     } else if (index == 1) {
       Navigator.pushNamed(context, '/product-search');
     } else if (index == 2) {
@@ -104,6 +115,37 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading && _displayProducts.isEmpty) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: const Center(child: CircularProgressIndicator()),
+        bottomNavigationBar: _buildBottomNav(),
+      );
+    }
+
+    if (_loadError != null && _displayProducts.isEmpty) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline,
+                  size: 48, color: AppColors.destructive),
+              const SizedBox(height: 16),
+              Text(_loadError!,
+                  style: AppTextStyles.bodyMedium
+                      .copyWith(color: AppColors.destructive)),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                  onPressed: _loadHomeData, child: const Text('Retry')),
+            ],
+          ),
+        ),
+        bottomNavigationBar: _buildBottomNav(),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -122,11 +164,23 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     const SizedBox(height: 20),
                     _buildCategoryList(),
                     const SizedBox(height: 24),
-                    _buildSectionTitle('Featured Drinks', onSeeAll: () {
-                      Navigator.pushNamed(context, '/product-search');
-                    }),
+                    _buildSectionTitle(
+                        _selectedCategoryId == null
+                            ? 'Featured Drinks'
+                            : _categories
+                                .firstWhere(
+                                    (c) => c.id == _selectedCategoryId)
+                                .name,
+                        onSeeAll: () {
+                          Navigator.pushNamed(context, '/product-search');
+                        }),
                     const SizedBox(height: 16),
-                    _buildProductGrid(),
+                    if (_isLoading)
+                      const Center(child: CircularProgressIndicator())
+                    else if (_displayProducts.isEmpty)
+                      _buildEmptyProducts()
+                    else
+                      _buildProductGrid(),
                     const SizedBox(height: 24),
                     _buildOfferBanner(),
                     const SizedBox(height: 100),
@@ -141,7 +195,22 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
+  Widget _buildEmptyProducts() {
+    return Container(
+      padding: const EdgeInsets.all(32),
+      child: Center(
+        child: Text('No products in this category.',
+            style: AppTextStyles.bodyMedium
+                .copyWith(color: AppColors.textMuted)),
+      ),
+    );
+  }
+
+  // ── Header ──────────────────────────────────────────────────────────
+
   Widget _buildHeader() {
+    final auth = context.watch<AuthProvider>();
+    final userName = auth.currentUser?.fullName ?? 'Guest';
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -150,26 +219,16 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           children: [
             Row(
               children: [
-                Text(
-                  'Good Morning ',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                const Text(
-                  '☀️',
-                  style: TextStyle(fontSize: 14),
-                ),
+                Text('Good Morning ',
+                    style: AppTextStyles.bodyMedium
+                        .copyWith(color: AppColors.textMuted)),
+                const Text('☀️', style: TextStyle(fontSize: 14)),
               ],
             ),
             const SizedBox(height: 4),
-            Text(
-              'Sarah Johnson',
-              style: AppTextStyles.labelLarge.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 22,
-              ),
-            ),
+            Text(userName,
+                style: AppTextStyles.labelLarge.copyWith(
+                    fontWeight: FontWeight.w700, fontSize: 22)),
           ],
         ),
         Row(
@@ -190,11 +249,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.notifications_outlined,
-                    color: AppColors.primary,
-                    size: 24,
-                  ),
+                  child: const Icon(Icons.notifications_outlined,
+                      color: AppColors.primary, size: 24),
                 ),
                 Positioned(
                   right: 8,
@@ -205,7 +261,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     decoration: BoxDecoration(
                       color: AppColors.destructive,
                       shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.card, width: 2),
+                      border:
+                          Border.all(color: AppColors.card, width: 2),
                     ),
                   ),
                 ),
@@ -226,10 +283,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   errorBuilder: (context, error, stackTrace) {
                     return Container(
                       color: AppColors.muted,
-                      child: const Icon(
-                        Icons.person,
-                        color: AppColors.primary,
-                      ),
+                      child: const Icon(Icons.person,
+                          color: AppColors.primary),
                     );
                   },
                 ),
@@ -241,6 +296,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
+  // ── Search Bar ──────────────────────────────────────────────────────
+
   Widget _buildSearchBar() {
     return Container(
       height: 64,
@@ -251,11 +308,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       child: Row(
         children: [
           const SizedBox(width: 20),
-          const Icon(
-            Icons.search,
-            color: AppColors.textMuted,
-            size: 24,
-          ),
+          const Icon(Icons.search, color: AppColors.textMuted, size: 24),
           const SizedBox(width: 12),
           Expanded(
             child: TextField(
@@ -278,16 +331,14 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             child: Container(
               width: 48,
               height: 48,
-              margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
+              margin:
+                  const EdgeInsets.only(right: 8, top: 8, bottom: 8),
               decoration: BoxDecoration(
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(
-                Icons.tune,
-                color: AppColors.white,
-                size: 22,
-              ),
+              child: const Icon(Icons.tune,
+                  color: AppColors.white, size: 22),
             ),
           ),
           const SizedBox(width: 4),
@@ -296,74 +347,86 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
+  // ── Categories ──────────────────────────────────────────────────────
+
   Widget _buildCategoryList() {
     return SizedBox(
       height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: _categories.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 12),
+        itemCount: _categories.length + 1, // +1 for "All"
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
-          final category = _categories[index];
-          final isSelected = category == _selectedCategory;
-          return GestureDetector(
-            onTap: () => _onCategorySelected(category),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : AppColors.card,
-                borderRadius: BorderRadius.circular(22),
-                border: isSelected
-                    ? null
-                    : Border.all(color: AppColors.muted, width: 1.5),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Center(
-                child: Text(
-                  category,
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: isSelected ? AppColors.white : AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          );
+          if (index == 0) {
+            final isSelected = _selectedCategoryId == null;
+            return _buildCategoryChip('All', isSelected, () {
+              _onCategorySelected(null);
+            });
+          }
+          final cat = _categories[index - 1];
+          final isSelected = cat.id == _selectedCategoryId;
+          return _buildCategoryChip(cat.name, isSelected, () {
+            _onCategorySelected(cat.id);
+          });
         },
       ),
     );
   }
 
-  Widget _buildSectionTitle(String title, {required VoidCallback onSeeAll}) {
+  Widget _buildCategoryChip(
+      String label, bool isSelected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : AppColors.card,
+          borderRadius: BorderRadius.circular(22),
+          border: isSelected
+              ? null
+              : Border.all(color: AppColors.muted, width: 1.5),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Center(
+          child: Text(label,
+              style: AppTextStyles.labelMedium.copyWith(
+                  color:
+                      isSelected ? AppColors.white : AppColors.primary,
+                  fontWeight: FontWeight.w600)),
+        ),
+      ),
+    );
+  }
+
+  // ── Section Title ───────────────────────────────────────────────────
+
+  Widget _buildSectionTitle(String title,
+      {required VoidCallback onSeeAll}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: AppTextStyles.sectionTitle,
-        ),
+        Text(title, style: AppTextStyles.sectionTitle),
         GestureDetector(
           onTap: onSeeAll,
-          child: Text(
-            'See All →',
-            style: AppTextStyles.labelMedium.copyWith(
-              color: AppColors.accent,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          child: Text('See All →',
+              style: AppTextStyles.labelMedium.copyWith(
+                  color: AppColors.accent,
+                  fontWeight: FontWeight.w600)),
         ),
       ],
     );
   }
+
+  // ── Product Grid ────────────────────────────────────────────────────
 
   Widget _buildProductGrid() {
     return GridView.builder(
@@ -375,14 +438,18 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         mainAxisSpacing: 16,
         childAspectRatio: 0.72,
       ),
-      itemCount: _products.length,
-      itemBuilder: (context, index) {
-        return _buildProductCard(_products[index]);
-      },
+      itemCount: _displayProducts.length,
+      itemBuilder: (context, index) =>
+          _buildProductCard(_displayProducts[index]),
     );
   }
 
-  Widget _buildProductCard(Product product) {
+  Widget _buildProductCard(ProductModel product) {
+    final effPrice = product.effectivePrice;
+    final hasPromo = product.promotionalPrice != null &&
+        product.promotionalPrice! < product.basePrice &&
+        product.promotionalPrice! >= 0;
+
     return GestureDetector(
       onTap: () => _onProductTap(product),
       child: Container(
@@ -404,10 +471,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               children: [
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(20),
-                  ),
+                      top: Radius.circular(20)),
                   child: Image.network(
-                    product.imageUrl,
+                    product.imagePath ?? '',
                     height: 130,
                     width: double.infinity,
                     fit: BoxFit.cover,
@@ -416,68 +482,64 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         height: 130,
                         width: double.infinity,
                         color: AppColors.muted,
-                        child: const Icon(
-                          Icons.coffee,
-                          size: 48,
-                          color: AppColors.textMuted,
-                        ),
+                        child: const Icon(Icons.coffee,
+                            size: 48, color: AppColors.textMuted),
                       );
                     },
                   ),
                 ),
-                if (product.badge != null)
+                if (product.isBestSeller)
                   Positioned(
                     top: 10,
                     left: 10,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: AppColors.accent,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        product.badge!,
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      child: Text('Best Seller',
+                          style: AppTextStyles.labelSmall.copyWith(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w600)),
                     ),
-                  ),
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: GestureDetector(
-                    onTap: () => _onFavoriteTap(product),
+                  )
+                else if (product.isFeatured)
+                  Positioned(
+                    top: 10,
+                    left: 10,
                     child: Container(
-                      width: 32,
-                      height: 32,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppColors.card,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.1),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        color: AppColors.accent,
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Icon(
-                        product.isFavorite
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                        color: product.isFavorite
-                            ? AppColors.destructive
-                            : AppColors.textMuted,
-                        size: 18,
-                      ),
+                      child: Text('Featured',
+                          style: AppTextStyles.labelSmall.copyWith(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w600)),
                     ),
                   ),
-                ),
+                if (product.isOutOfStock)
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.destructive.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text('Out of Stock',
+                          style: AppTextStyles.labelSmall.copyWith(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10)),
+                    ),
+                  ),
               ],
             ),
             Padding(
@@ -485,51 +547,40 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    product.name,
-                    style: AppTextStyles.labelMedium.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Text(product.name,
+                      style: AppTextStyles.labelMedium.copyWith(
+                          fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(
-                        Icons.star,
-                        color: AppColors.accent,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        product.rating.toString(),
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.textMuted,
+                      if (hasPromo) ...[
+                        Text(
+                          '${(product.basePrice ~/ 1000)}k',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.textMuted,
+                            decoration: TextDecoration.lineThrough,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
+                        const SizedBox(width: 8),
+                      ],
                       Text(
-                        '\$${product.price.toStringAsFixed(2)}',
+                        '${(effPrice ~/ 1000)}k',
                         style: AppTextStyles.labelLarge.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      GestureDetector(
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (!product.isOutOfStock)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: GestureDetector(
                         onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('${product.name} added to cart'),
-                              behavior: SnackBarBehavior.floating,
-                              duration: const Duration(seconds: 1),
-                            ),
-                          );
+                          // Add to cart handled by CartProvider
                         },
                         child: Container(
                           width: 32,
@@ -538,15 +589,11 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                             color: AppColors.primary,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(
-                            Icons.add,
-                            color: AppColors.white,
-                            size: 20,
-                          ),
+                          child: const Icon(Icons.add,
+                              color: AppColors.white, size: 20),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
                 ],
               ),
             ),
@@ -555,6 +602,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       ),
     );
   }
+
+  // ── Offer Banner ────────────────────────────────────────────────────
 
   Widget _buildOfferBanner() {
     return Container(
@@ -581,11 +630,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             bottom: -20,
             child: Opacity(
               opacity: 0.15,
-              child: Icon(
-                Icons.coffee,
-                size: 180,
-                color: AppColors.white,
-              ),
+              child: Icon(Icons.coffee,
+                  size: 180, color: AppColors.white),
             ),
           ),
           Padding(
@@ -593,50 +639,34 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Text(
-                      '🎉',
-                      style: TextStyle(fontSize: 20),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'LIMITED TIME OFFER',
+                Row(children: [
+                  const Text('🎉', style: TextStyle(fontSize: 20)),
+                  const SizedBox(width: 8),
+                  Text('LIMITED TIME OFFER',
                       style: AppTextStyles.labelSmall.copyWith(
-                        color: AppColors.accent,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                  ],
-                ),
+                          color: AppColors.accent,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1)),
+                ]),
                 const SizedBox(height: 12),
-                Text(
-                  'Buy 2 Get 1 Free!',
-                  style: AppTextStyles.sectionTitle.copyWith(
-                    color: AppColors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 22,
-                  ),
-                ),
+                Text('Buy 2 Get 1 Free!',
+                    style: AppTextStyles.sectionTitle.copyWith(
+                        color: AppColors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 22)),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
+                      horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
                     color: AppColors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(
-                    'Code: BREW2FREE',
-                    style: AppTextStyles.labelMedium.copyWith(
-                      color: AppColors.white,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1,
-                    ),
-                  ),
+                  child: Text('Code: BREW2FREE',
+                      style: AppTextStyles.labelMedium.copyWith(
+                          color: AppColors.white,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1)),
                 ),
               ],
             ),
@@ -646,11 +676,15 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
+  // ── Bottom Nav ──────────────────────────────────────────────────────
+
   Widget _buildBottomNav() {
+    final cartBadge = context.watch<CartProvider>().itemCount;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.card,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius:
+            const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.08),
@@ -667,11 +701,17 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildNavItem(0, Icons.home_outlined, Icons.home, 'Home'),
-              _buildNavItem(1, Icons.coffee_outlined, Icons.coffee, 'Menu'),
-              _buildNavItem(2, Icons.shopping_cart_outlined, Icons.shopping_cart, 'Cart', showBadge: true),
-              _buildNavItem(3, Icons.receipt_long_outlined, Icons.receipt_long, 'Orders'),
-              _buildNavItem(4, Icons.person_outline, Icons.person, 'Profile'),
+              _buildNavItem(
+                  0, Icons.home_outlined, Icons.home, 'Home'),
+              _buildNavItem(
+                  1, Icons.coffee_outlined, Icons.coffee, 'Menu'),
+              _buildNavItem(2, Icons.shopping_cart_outlined,
+                  Icons.shopping_cart, 'Cart',
+                  showBadge: true, badgeCount: cartBadge),
+              _buildNavItem(3, Icons.receipt_long_outlined,
+                  Icons.receipt_long, 'Orders'),
+              _buildNavItem(
+                  4, Icons.person_outline, Icons.person, 'Profile'),
             ],
           ),
         ),
@@ -679,7 +719,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, IconData activeIcon, String label, {bool showBadge = false}) {
+  Widget _buildNavItem(
+      int index, IconData icon, IconData activeIcon, String label,
+      {bool showBadge = false, int badgeCount = 0}) {
     final isSelected = _selectedNavIndex == index;
     return GestureDetector(
       onTap: () => _onNavItemTapped(index),
@@ -692,12 +734,12 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(
-                  isSelected ? activeIcon : icon,
-                  color: isSelected ? AppColors.primary : AppColors.textMuted,
-                  size: 26,
-                ),
-                if (showBadge && _cartBadgeCount > 0)
+                Icon(isSelected ? activeIcon : icon,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.textMuted,
+                    size: 26),
+                if (showBadge && badgeCount > 0)
                   Positioned(
                     right: -8,
                     top: -4,
@@ -708,31 +750,26 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         shape: BoxShape.circle,
                       ),
                       constraints: const BoxConstraints(
-                        minWidth: 18,
-                        minHeight: 18,
-                      ),
-                      child: Text(
-                        '$_cartBadgeCount',
-                        style: const TextStyle(
-                          color: AppColors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
+                          minWidth: 18, minHeight: 18),
+                      child: Text('$badgeCount',
+                          style: const TextStyle(
+                              color: AppColors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700),
+                          textAlign: TextAlign.center),
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? AppColors.primary : AppColors.textMuted,
-              ),
-            ),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight:
+                        isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.textMuted)),
           ],
         ),
       ),

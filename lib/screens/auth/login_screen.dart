@@ -30,7 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Vui lòng điền đầy đủ email và mật khẩu'),
+          content: Text('Please enter your email/phone and password.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -44,18 +44,16 @@ class _LoginScreenState extends State<LoginScreen> {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Đăng nhập thành công!'),
+            content: Text('Login successful!'),
             behavior: SnackBarBehavior.floating,
             backgroundColor: AppColors.primary,
           ),
         );
-        // AuthGate tự động chuyển hướng vì currentUser thay đổi.
-        // Nhưng nếu có route nào đó trên stack, ta pop hoặc pushReplacement:
         Navigator.of(context).popUntil((route) => route.isFirst);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(authProvider.errorMessage ?? 'Đăng nhập thất bại'),
+            content: Text(authProvider.errorMessage ?? 'Login failed.'),
             behavior: SnackBarBehavior.floating,
             backgroundColor: Colors.redAccent,
           ),
@@ -217,7 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
         keyboardType: TextInputType.emailAddress,
         style: AppTextStyles.input,
         decoration: InputDecoration(
-          hintText: 'Email',
+          hintText: 'Email or Phone',
           hintStyle: AppTextStyles.inputHint,
           prefixIcon: Icon(
             Icons.email_outlined,

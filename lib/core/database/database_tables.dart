@@ -1,0 +1,334 @@
+/// Raw CREATE TABLE statements for brewmate.db (version 1).
+///
+/// Money is stored as INTEGER (VND).
+/// Booleans are stored as INTEGER (0/1).
+/// Dates are ISO-8601 UTC strings.
+class DatabaseTables {
+  DatabaseTables._();
+
+  // ── 1. customers ───────────────────────────────────────────────────────
+
+  static const String createCustomers = '''
+    CREATE TABLE customers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      full_name TEXT NOT NULL,
+      phone TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      password_salt TEXT NOT NULL,
+      avatar_path TEXT,
+      loyalty_points INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'active',
+      failed_login_attempts INTEGER NOT NULL DEFAULT 0,
+      locked_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''';
+
+  // ── 2. customer_addresses ──────────────────────────────────────────────
+
+  static const String createCustomerAddresses = '''
+    CREATE TABLE customer_addresses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL,
+      recipient_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      address_line TEXT NOT NULL,
+      delivery_note TEXT,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── 3. otp_requests ────────────────────────────────────────────────────
+
+  static const String createOtpRequests = '''
+    CREATE TABLE otp_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL,
+      destination TEXT NOT NULL,
+      otp_hash TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      verified_at TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── 4. categories ──────────────────────────────────────────────────────
+
+  static const String createCategories = '''
+    CREATE TABLE categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      image_path TEXT,
+      status TEXT NOT NULL DEFAULT 'visible',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''';
+
+  // ── 5. products ────────────────────────────────────────────────────────
+
+  static const String createProducts = '''
+    CREATE TABLE products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT,
+      image_path TEXT,
+      base_price INTEGER NOT NULL,
+      promotional_price INTEGER,
+      is_best_seller INTEGER NOT NULL DEFAULT 0,
+      is_featured INTEGER NOT NULL DEFAULT 0,
+      availability_status TEXT NOT NULL DEFAULT 'in_stock',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (category_id) REFERENCES categories(id)
+    )
+  ''';
+
+  // ── 6. product_sizes ───────────────────────────────────────────────────
+
+  static const String createProductSizes = '''
+    CREATE TABLE product_sizes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      extra_price INTEGER NOT NULL DEFAULT 0,
+      FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── 7. toppings ────────────────────────────────────────────────────────
+
+  static const String createToppings = '''
+    CREATE TABLE toppings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      price INTEGER NOT NULL,
+      is_available INTEGER NOT NULL DEFAULT 1
+    )
+  ''';
+
+  // ── 8. product_toppings ────────────────────────────────────────────────
+
+  static const String createProductToppings = '''
+    CREATE TABLE product_toppings (
+      product_id INTEGER NOT NULL,
+      topping_id INTEGER NOT NULL,
+      PRIMARY KEY (product_id, topping_id),
+      FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+      FOREIGN KEY (topping_id) REFERENCES toppings(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── 9. carts ───────────────────────────────────────────────────────────
+
+  static const String createCarts = '''
+    CREATE TABLE carts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── 10. cart_items ─────────────────────────────────────────────────────
+
+  static const String createCartItems = '''
+    CREATE TABLE cart_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cart_id INTEGER NOT NULL,
+      product_id INTEGER NOT NULL,
+      size_name TEXT NOT NULL,
+      size_extra_price INTEGER NOT NULL DEFAULT 0,
+      sugar_level TEXT NOT NULL,
+      ice_level TEXT NOT NULL,
+      quantity INTEGER NOT NULL,
+      unit_price INTEGER NOT NULL,
+      note TEXT,
+      customization_key TEXT NOT NULL,
+      FOREIGN KEY (cart_id) REFERENCES carts(id) ON DELETE CASCADE,
+      FOREIGN KEY (product_id) REFERENCES products(id)
+    )
+  ''';
+
+  // ── 11. cart_item_toppings ─────────────────────────────────────────────
+
+  static const String createCartItemToppings = '''
+    CREATE TABLE cart_item_toppings (
+      cart_item_id INTEGER NOT NULL,
+      topping_id INTEGER NOT NULL,
+      topping_name TEXT NOT NULL,
+      topping_price INTEGER NOT NULL,
+      PRIMARY KEY (cart_item_id, topping_id),
+      FOREIGN KEY (cart_item_id) REFERENCES cart_items(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── 12. promotions ─────────────────────────────────────────────────────
+
+  static const String createPromotions = '''
+    CREATE TABLE promotions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      description TEXT,
+      discount_type TEXT NOT NULL,
+      discount_value INTEGER NOT NULL,
+      min_order_value INTEGER NOT NULL DEFAULT 0,
+      max_discount INTEGER,
+      start_at TEXT NOT NULL,
+      end_at TEXT NOT NULL,
+      usage_limit INTEGER,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'active'
+    )
+  ''';
+
+  // ── 13. orders ─────────────────────────────────────────────────────────
+
+  static const String createOrders = '''
+    CREATE TABLE orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_code TEXT NOT NULL UNIQUE,
+      customer_id INTEGER NOT NULL,
+      address_id INTEGER,
+      recipient_name TEXT NOT NULL,
+      recipient_phone TEXT NOT NULL,
+      delivery_address TEXT NOT NULL,
+      delivery_note TEXT,
+      subtotal INTEGER NOT NULL,
+      discount_amount INTEGER NOT NULL DEFAULT 0,
+      delivery_fee INTEGER NOT NULL DEFAULT 0,
+      total_amount INTEGER NOT NULL,
+      promotion_id INTEGER,
+      voucher_code TEXT,
+      payment_method TEXT NOT NULL,
+      payment_status TEXT NOT NULL,
+      order_status TEXT NOT NULL,
+      cancel_reason TEXT,
+      estimated_at TEXT,
+      created_at TEXT NOT NULL,
+      confirmed_at TEXT,
+      preparing_at TEXT,
+      ready_at TEXT,
+      delivering_at TEXT,
+      completed_at TEXT,
+      cancelled_at TEXT,
+      FOREIGN KEY (customer_id) REFERENCES customers(id),
+      FOREIGN KEY (address_id) REFERENCES customer_addresses(id),
+      FOREIGN KEY (promotion_id) REFERENCES promotions(id)
+    )
+  ''';
+
+  // ── 14. order_items ────────────────────────────────────────────────────
+
+  static const String createOrderItems = '''
+    CREATE TABLE order_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL,
+      product_id INTEGER,
+      product_name TEXT NOT NULL,
+      product_image_path TEXT,
+      size_name TEXT NOT NULL,
+      sugar_level TEXT NOT NULL,
+      ice_level TEXT NOT NULL,
+      quantity INTEGER NOT NULL,
+      base_unit_price INTEGER NOT NULL,
+      topping_total INTEGER NOT NULL DEFAULT 0,
+      final_unit_price INTEGER NOT NULL,
+      note TEXT,
+      FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── 15. order_item_toppings ────────────────────────────────────────────
+
+  static const String createOrderItemToppings = '''
+    CREATE TABLE order_item_toppings (
+      order_item_id INTEGER NOT NULL,
+      topping_name TEXT NOT NULL,
+      topping_price INTEGER NOT NULL,
+      FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── 16. payments ───────────────────────────────────────────────────────
+
+  static const String createPayments = '''
+    CREATE TABLE payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL UNIQUE,
+      method TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      transaction_code TEXT,
+      paid_at TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── 17. feedbacks ──────────────────────────────────────────────────────
+
+  static const String createFeedbacks = '''
+    CREATE TABLE feedbacks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL,
+      order_id INTEGER NOT NULL,
+      product_id INTEGER,
+      rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+      comment TEXT,
+      image_path TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(customer_id, order_id, product_id),
+      FOREIGN KEY (customer_id) REFERENCES customers(id),
+      FOREIGN KEY (order_id) REFERENCES orders(id),
+      FOREIGN KEY (product_id) REFERENCES products(id)
+    )
+  ''';
+
+  // ── 18. recent_searches ────────────────────────────────────────────────
+
+  static const String createRecentSearches = '''
+    CREATE TABLE recent_searches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER,
+      keyword TEXT NOT NULL,
+      searched_at TEXT NOT NULL,
+      FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
+    )
+  ''';
+
+  // ── All tables in creation order ───────────────────────────────────────
+
+  static const List<String> allTables = [
+    createCustomers,
+    createCustomerAddresses,
+    createOtpRequests,
+    createCategories,
+    createProducts,
+    createProductSizes,
+    createToppings,
+    createProductToppings,
+    createCarts,
+    createCartItems,
+    createCartItemToppings,
+    createPromotions,
+    createOrders,
+    createOrderItems,
+    createOrderItemToppings,
+    createPayments,
+    createFeedbacks,
+    createRecentSearches,
+  ];
+}

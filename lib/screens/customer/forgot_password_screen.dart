@@ -1,7 +1,8 @@
-import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../services/auth_service.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -12,6 +13,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final TextEditingController _emailController = TextEditingController();
+  final AuthService _authService = AuthService();
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -29,26 +31,90 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
-  void _onSendOtp() {
-    final email = _emailController.text.trim();
-    if (email.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your email or phone number.');
+  Future<void> _onSendOtp() async {
+    final input = _emailController.text.trim();
+    if (input.isEmpty) {
+      setState(
+          () => _errorMessage = 'Please enter your email or phone number.');
       return;
     }
-    if (!email.contains('@') && !RegExp(r'^\+?\d{7,15}$').hasMatch(email)) {
-      setState(() => _errorMessage = 'Please enter a valid email or phone number.');
-      return;
-    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
-    // Simulate network request
-    Future.delayed(const Duration(seconds: 1), () {
+
+    try {
+      final customer = await _authService.findAccountForReset(input);
+
       if (!mounted) return;
+
+      if (customer == null) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Account not found.';
+        });
+        return;
+      }
+
+      if (!customer.isActive) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage =
+              'This account is currently unavailable. Please contact support.';
+        });
+        return;
+      }
+
+      // Create OTP
+      final rawOtp = await _authService.createOtpForReset(customer);
+
+      if (!mounted) return;
+
       setState(() => _isLoading = false);
-      Navigator.pushNamed(context, '/enter-otp', arguments: email);
-    });
+
+      // Show demo OTP in debug mode
+      if (kDebugMode) {
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppColors.card,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Text('🔧 Demo OTP'),
+            content: Text(
+              'OTP code: $rawOtp\n\nThis dialog only appears in debug mode.\nIn production, the OTP would be sent via email/SMS.',
+              style: AppTextStyles.bodyMedium,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      }
+
+      // Navigate to OTP screen
+      if (mounted) {
+        Navigator.pushNamed(
+          context,
+          '/enter-otp',
+          arguments: {
+            'customerId': customer.id,
+            'destination': customer.email,
+          },
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Something went wrong. Please try again.';
+        });
+      }
+    }
   }
 
   @override
@@ -104,10 +170,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Widget _buildHeader() {
-    return Text(
-      'Forgot Password',
-      style: AppTextStyles.pageTitle,
-    );
+    return Text('Forgot Password', style: AppTextStyles.pageTitle);
   }
 
   Widget _buildInstruction() {
@@ -126,7 +189,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       children: [
         Text(
           'Email or Phone',
-          style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
+          style:
+              AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         Container(
@@ -152,7 +216,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 size: 22,
               ),
               border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             ),
           ),
         ),
@@ -165,14 +230,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       padding: const EdgeInsets.only(top: 12),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: AppColors.destructive, size: 18),
+          const Icon(Icons.error_outline,
+              color: AppColors.destructive, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _errorMessage!,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.destructive,
-              ),
+              style: AppTextStyles.bodySmall
+                  .copyWith(color: AppColors.destructive),
             ),
           ),
         ],
@@ -204,7 +269,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
                 ),
               )
-            : Text('Send OTP', style: AppTextStyles.button.copyWith(color: AppColors.white)),
+            : Text('Send OTP',
+                style: AppTextStyles.button.copyWith(color: AppColors.white)),
       ),
     );
   }
@@ -216,7 +282,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         child: RichText(
           text: TextSpan(
             text: 'Remember your password? ',
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
+            style: AppTextStyles.bodyMedium
+                .copyWith(color: AppColors.textMuted),
             children: [
               TextSpan(
                 text: 'Back to Login',

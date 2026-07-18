@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../core/session/session_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../data/repositories/customer_repository.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -23,14 +25,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   String? _errorMessage;
 
   bool get _hasMinLength => _newPasswordController.text.length >= 8;
-  bool get _hasUpperCase =>
-      _newPasswordController.text.contains(RegExp(r'[A-Z]'));
-  bool get _hasNumber =>
-      _newPasswordController.text.contains(RegExp(r'[0-9]'));
-  bool get _hasSpecialChar =>
-      _newPasswordController.text.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'));
-  bool get _meetsAllRequirements =>
-      _hasMinLength && _hasUpperCase && _hasNumber && _hasSpecialChar;
 
   @override
   void dispose() {
@@ -48,7 +42,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     }
   }
 
-  void _onUpdatePassword() {
+  Future<void> _onUpdatePassword() async {
     final current = _currentPasswordController.text;
     final newPass = _newPasswordController.text;
     final confirm = _confirmPasswordController.text;
@@ -57,19 +51,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       setState(() => _errorMessage = 'Please fill in all password fields.');
       return;
     }
-    // Simulate incorrect current password
-    if (current != 'correct') {
+    if (!_hasMinLength) {
       setState(
-          () => _errorMessage = 'Current password is incorrect. Please try again.');
-      return;
-    }
-    if (!_meetsAllRequirements) {
-      setState(
-          () => _errorMessage = 'New password does not meet all requirements.');
+          () => _errorMessage = 'Password must be at least 8 characters.');
       return;
     }
     if (newPass != confirm) {
       setState(() => _errorMessage = 'New passwords do not match.');
+      return;
+    }
+    if (newPass == current) {
+      setState(() => _errorMessage =
+          'New password must be different from current password.');
       return;
     }
 
@@ -78,11 +71,48 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _errorMessage = null;
     });
 
-    Future.delayed(const Duration(seconds: 1), () {
+    try {
+      final cid = await SessionManager.getCustomerId();
+      if (cid == null) {
+        if (mounted) _redirectToLogin();
+        return;
+      }
+
+      final repo = CustomerRepository();
+      final isCurrentValid =
+          await repo.verifyCurrentPassword(cid, current);
       if (!mounted) return;
+
+      if (!isCurrentValid) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage =
+              'Current password is incorrect. Please try again.';
+        });
+        return;
+      }
+
+      await repo.changePassword(cid, newPass);
+      if (!mounted) return;
+
       setState(() => _isLoading = false);
+      _currentPasswordController.clear();
+      _newPasswordController.clear();
+      _confirmPasswordController.clear();
       _showSuccess();
-    });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Something went wrong. Please try again.';
+        });
+      }
+    }
+  }
+
+  void _redirectToLogin() {
+    Navigator.pushNamedAndRemoveUntil(
+        context, '/login', (route) => false);
   }
 
   void _showSuccess() {
@@ -190,8 +220,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   if (_errorMessage != null) setState(() => _errorMessage = null);
                 },
               ),
-              const SizedBox(height: 16),
-              _buildPasswordStrength(),
               const SizedBox(height: 20),
               _buildPasswordField(
                 label: 'Confirm New Password',
@@ -293,116 +321,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPasswordStrength() {
-    final newPass = _newPasswordController.text;
-    if (newPass.isEmpty) return const SizedBox.shrink();
-
-    int strength = 0;
-    if (_hasMinLength) strength++;
-    if (_hasUpperCase) strength++;
-    if (_hasNumber) strength++;
-    if (_hasSpecialChar) strength++;
-
-    String label;
-    Color color;
-    switch (strength) {
-      case 1:
-        label = 'Weak';
-        color = AppColors.destructive;
-        break;
-      case 2:
-        label = 'Fair';
-        color = const Color(0xFFF59E0B);
-        break;
-      case 3:
-        label = 'Good';
-        color = const Color(0xFF3B82F6);
-        break;
-      case 4:
-        label = 'Strong';
-        color = AppColors.success;
-        break;
-      default:
-        label = 'Weak';
-        color = AppColors.destructive;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.muted, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Password Strength',
-                style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                label,
-                style: AppTextStyles.labelSmall.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: strength / 4,
-              backgroundColor: AppColors.input,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-              minHeight: 6,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              _buildStrengthReq('8+ chars', _hasMinLength),
-              _buildStrengthReq('A-Z', _hasUpperCase),
-              _buildStrengthReq('0-9', _hasNumber),
-              _buildStrengthReq('!@#\$', _hasSpecialChar),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStrengthReq(String text, bool met) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          met ? Icons.check : Icons.close,
-          size: 14,
-          color: met ? AppColors.success : AppColors.textMuted,
-        ),
-        const SizedBox(width: 4),
-        Text(
-          text,
-          style: AppTextStyles.bodySmall.copyWith(
-            color: met ? AppColors.success : AppColors.textMuted,
-            fontWeight: FontWeight.w600,
           ),
         ),
       ],

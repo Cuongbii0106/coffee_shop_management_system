@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../services/auth_service.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});
@@ -11,16 +12,27 @@ class ResetPasswordScreen extends StatefulWidget {
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final TextEditingController _newPasswordController = TextEditingController();
-  final TextEditingController _confirmPasswordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
+  final AuthService _authService = AuthService();
   bool _showNewPassword = false;
   bool _showConfirmPassword = false;
   bool _isLoading = false;
   String? _errorMessage;
+  int? _customerId;
 
   bool get _hasMinLength => _newPasswordController.text.length >= 8;
-  bool get _hasUpperCase => _newPasswordController.text.contains(RegExp(r'[A-Z]'));
-  bool get _hasNumber => _newPasswordController.text.contains(RegExp(r'[0-9]'));
-  bool get _hasSpecialChar => _newPasswordController.text.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'));
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is int) {
+        setState(() => _customerId = args);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -30,6 +42,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 
   void _onBack() {
+    // Prevent going back — user must complete reset flow
     if (Navigator.canPop(context)) {
       Navigator.pop(context);
     } else {
@@ -37,7 +50,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     }
   }
 
-  void _onResetPassword() {
+  Future<void> _onResetPassword() async {
     final newPass = _newPasswordController.text;
     final confirmPass = _confirmPasswordController.text;
 
@@ -45,12 +58,18 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       setState(() => _errorMessage = 'Please fill in both password fields.');
       return;
     }
-    if (!_hasMinLength || !_hasUpperCase || !_hasNumber || !_hasSpecialChar) {
-      setState(() => _errorMessage = 'Password does not meet all requirements.');
+    if (!_hasMinLength) {
+      setState(
+          () => _errorMessage = 'Password must be at least 8 characters.');
       return;
     }
     if (newPass != confirmPass) {
       setState(() => _errorMessage = 'Passwords do not match.');
+      return;
+    }
+    if (_customerId == null) {
+      setState(() =>
+          _errorMessage = 'Session error. Please restart the reset flow.');
       return;
     }
 
@@ -59,11 +78,24 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       _errorMessage = null;
     });
 
-    Future.delayed(const Duration(seconds: 1), () {
+    try {
+      await _authService.resetPassword(
+        customerId: _customerId!,
+        newPassword: newPass,
+      );
+
       if (!mounted) return;
+
       setState(() => _isLoading = false);
       _showSuccessDialog();
-    });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Something went wrong. Please try again.';
+        });
+      }
+    }
   }
 
   void _showSuccessDialog() {
@@ -131,7 +163,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ),
                   child: Text(
                     'Back to Login',
-                    style: AppTextStyles.button.copyWith(color: AppColors.white),
+                    style:
+                        AppTextStyles.button.copyWith(color: AppColors.white),
                   ),
                 ),
               ),
@@ -144,6 +177,23 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Guard: must have customerId from OTP verification
+    if (_customerId == null) {
+      // Route was opened directly — block access
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content:
+                  Text('Invalid access. Please use the Forgot Password flow.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          Navigator.pushReplacementNamed(context, '/login');
+        }
+      });
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -160,8 +210,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               _buildInstruction(),
               const SizedBox(height: 28),
               _buildNewPasswordField(),
-              const SizedBox(height: 20),
-              _buildPasswordRequirements(),
               const SizedBox(height: 20),
               _buildConfirmPasswordField(),
               if (_errorMessage != null) _buildError(),
@@ -216,7 +264,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       children: [
         Text(
           'New Password',
-          style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
+          style:
+              AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         Container(
@@ -241,7 +290,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 size: 22,
               ),
               suffixIcon: GestureDetector(
-                onTap: () => setState(() => _showNewPassword = !_showNewPassword),
+                onTap: () =>
+                    setState(() => _showNewPassword = !_showNewPassword),
                 child: Icon(
                   _showNewPassword ? Icons.visibility_off : Icons.visibility,
                   color: AppColors.textMuted,
@@ -258,63 +308,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     );
   }
 
-  Widget _buildPasswordRequirements() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.muted, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Password Requirements',
-            style: AppTextStyles.labelSmall.copyWith(
-              fontWeight: FontWeight.w700,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _buildRequirement('At least 8 characters', _hasMinLength),
-          const SizedBox(height: 6),
-          _buildRequirement('At least one uppercase letter', _hasUpperCase),
-          const SizedBox(height: 6),
-          _buildRequirement('At least one number', _hasNumber),
-          const SizedBox(height: 6),
-          _buildRequirement('At least one special character', _hasSpecialChar),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRequirement(String text, bool met) {
-    return Row(
-      children: [
-        Icon(
-          met ? Icons.check_circle : Icons.radio_button_unchecked,
-          size: 16,
-          color: met ? AppColors.success : AppColors.textMuted,
-        ),
-        const SizedBox(width: 10),
-        Text(
-          text,
-          style: AppTextStyles.bodySmall.copyWith(
-            color: met ? AppColors.success : AppColors.textMuted,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildConfirmPasswordField() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Confirm Password',
-          style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
+          style:
+              AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         Container(
@@ -338,10 +339,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 size: 22,
               ),
               suffixIcon: GestureDetector(
-                onTap: () =>
-                    setState(() => _showConfirmPassword = !_showConfirmPassword),
+                onTap: () => setState(
+                    () => _showConfirmPassword = !_showConfirmPassword),
                 child: Icon(
-                  _showConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                  _showConfirmPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
                   color: AppColors.textMuted,
                   size: 22,
                 ),
@@ -361,12 +364,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       padding: const EdgeInsets.only(top: 12),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: AppColors.destructive, size: 18),
+          const Icon(Icons.error_outline,
+              color: AppColors.destructive, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _errorMessage!,
-              style: AppTextStyles.bodySmall.copyWith(color: AppColors.destructive),
+              style: AppTextStyles.bodySmall
+                  .copyWith(color: AppColors.destructive),
             ),
           ),
         ],

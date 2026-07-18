@@ -14,9 +14,9 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _nameController = TextEditingController(text: 'Sarah Johnson');
-  final _emailController = TextEditingController(text: 'sarah@example.com');
-  final _phoneController = TextEditingController(text: '+1 234 567 8900');
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   
@@ -80,7 +80,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
         confirmPassword.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Vui lòng điền đầy đủ các thông tin'),
+          content: Text('Please fill in all fields.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    // Basic email format check
+    if (!RegExp(r'^[\w\-\.]+@([\w\-]+\.)+[\w\-]{2,4}$')
+        .hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a valid email address.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    // Basic phone check
+    if (!RegExp(r'^\+?\d{7,15}$').hasMatch(phone)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a valid phone number.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -90,17 +113,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (password != confirmPassword) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Mật khẩu nhập lại không khớp'),
+          content: Text('Passwords do not match.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
       return;
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Mật khẩu phải chứa ít nhất 6 ký tự'),
+          content: Text('Password must be at least 8 characters.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -122,16 +145,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Đăng ký tài khoản thành công!'),
+            content: Text('Account created successfully! Please log in.'),
             behavior: SnackBarBehavior.floating,
-            backgroundColor: AppColors.primary,
+            backgroundColor: AppColors.success,
           ),
         );
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        Navigator.pushReplacementNamed(context, '/login');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(authProvider.errorMessage ?? 'Đăng ký thất bại'),
+            content: Text(authProvider.errorMessage ?? 'Registration failed.'),
             behavior: SnackBarBehavior.floating,
             backgroundColor: Colors.redAccent,
           ),
@@ -333,21 +356,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
       children: [
         _buildTextField(
           controller: _nameController,
-          hintText: 'Sarah Johnson',
+          hintText: 'Full Name',
           icon: Icons.person_outline,
           keyboardType: TextInputType.name,
         ),
         const SizedBox(height: 16),
         _buildTextField(
           controller: _emailController,
-          hintText: 'sarah@example.com',
+          hintText: 'Email',
           icon: Icons.email_outlined,
           keyboardType: TextInputType.emailAddress,
         ),
         const SizedBox(height: 16),
         _buildTextField(
           controller: _phoneController,
-          hintText: '+1 234 567 8900',
+          hintText: 'Phone',
           icon: Icons.phone_outlined,
           keyboardType: TextInputType.phone,
         ),

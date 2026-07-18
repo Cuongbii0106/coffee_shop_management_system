@@ -1,24 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/session/session_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-
-class OrderData {
-  final String id;
-  final String orderNumber;
-  final String date;
-  final List<String> items;
-  final double total;
-  final String status; // pending, preparing, delivering, completed, cancelled
-
-  const OrderData({
-    required this.id,
-    required this.orderNumber,
-    required this.date,
-    required this.items,
-    required this.total,
-    required this.status,
-  });
-}
+import '../../data/models/order_model.dart';
+import '../../data/repositories/feedback_repository.dart';
+import '../../providers/order_provider.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key});
@@ -30,55 +17,30 @@ class OrderHistoryScreen extends StatefulWidget {
 class _OrderHistoryScreenState extends State<OrderHistoryScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  int _selectedNavIndex = 3; // Orders tab
+  final int _selectedNavIndex = 3;
 
-  final List<OrderData> _orders = const [
-    OrderData(
-      id: '1',
-      orderNumber: 'BRW-2026-1024',
-      date: 'Jul 18, 2026 - 10:30 AM',
-      items: ['Hazelnut Cappuccino', 'Classic Latte ×2', 'Vanilla Cold Brew'],
-      total: 22.20,
-      status: 'preparing',
-    ),
-    OrderData(
-      id: '2',
-      orderNumber: 'BRW-2026-1020',
-      date: 'Jul 17, 2026 - 2:15 PM',
-      items: ['Caramel Frappe', 'Butter Croissant'],
-      total: 9.20,
-      status: 'completed',
-    ),
-    OrderData(
-      id: '3',
-      orderNumber: 'BRW-2026-1015',
-      date: 'Jul 16, 2026 - 8:00 AM',
-      items: ['Iced Americano', 'Chocolate Muffin'],
-      total: 7.60,
-      status: 'delivering',
-    ),
-    OrderData(
-      id: '4',
-      orderNumber: 'BRW-2026-1008',
-      date: 'Jul 14, 2026 - 11:45 AM',
-      items: ['Matcha Latte', 'Salted Caramel Cold Brew'],
-      total: 12.00,
-      status: 'cancelled',
-    ),
-    OrderData(
-      id: '5',
-      orderNumber: 'BRW-2026-1001',
-      date: 'Jul 12, 2026 - 9:30 AM',
-      items: ['Classic Latte', 'Earl Grey Tea', 'Butter Croissant'],
-      total: 11.50,
-      status: 'completed',
-    ),
-  ];
+  static const _tabs = ['All', 'Pending', 'Preparing', 'Delivering', 'Completed', 'Cancelled'];
+  static const _statusKeys = ['all', 'pending', 'preparing', 'delivering', 'completed', 'cancelled'];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 6, vsync: this);
+    _tabController = TabController(length: _tabs.length, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging) {
+        context.read<OrderProvider>().setFilter(_statusKeys[_tabController.index]);
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final cid = await SessionManager.getCustomerId();
+      if (cid == null) {
+        if (mounted) Navigator.pushReplacementNamed(context, '/login');
+        return;
+      }
+      if (mounted) {
+        await context.read<OrderProvider>().initializeForCustomer(cid);
+      }
+    });
   }
 
   @override
@@ -87,106 +49,144 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
     super.dispose();
   }
 
-  List<OrderData> _getOrdersByStatus(String status) {
-    if (status == 'all') return _orders.toList();
-    return _orders.where((o) => o.status == status).toList();
-  }
-
   void _onNavItemTapped(int index) {
-    if (index == 0) {
-      Navigator.pushReplacementNamed(context, '/home');
-    } else if (index == 2) {
-      Navigator.pushNamed(context, '/cart');
-    } else if (index == 4) {
-      Navigator.pushReplacementNamed(context, '/profile');
+    if (index == 0) Navigator.pushReplacementNamed(context, '/home');
+    else if (index == 2) Navigator.pushNamed(context, '/cart');
+    else if (index == 4) Navigator.pushReplacementNamed(context, '/profile');
+  }
+
+  Future<void> _onReviewTapped(OrderModel order) async {
+    final cid = await SessionManager.getCustomerId();
+    if (cid == null) return;
+    // Get reviewable (distinct) product IDs from order_items
+    final reviewable = await FeedbackRepository().getReviewableProductIds(cid, order.id!);
+    final reviewed = await FeedbackRepository().getReviewedProductIds(cid, order.id!);
+    final unreviewed = reviewable.where((pid) => !reviewed.contains(pid)).toList();
+    if (unreviewed.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('All products in this order have been reviewed.'),
+            behavior: SnackBarBehavior.floating),
+      );
+      return;
     }
+    if (unreviewed.length == 1) {
+      // Go directly to review
+      Navigator.pushNamed(context, '/write-review',
+          arguments: {'orderId': order.id, 'productId': unreviewed.first});
+      return;
+    }
+    // Multiple — show picker
+    _showProductPicker(order, unreviewed, reviewed);
   }
 
-  void _onTrackOrder(OrderData order) {
-    Navigator.pushNamed(context, '/order-tracking');
-  }
-
-  void _onViewDetails(OrderData order) {
-    Navigator.pushNamed(context, '/order-tracking');
-  }
-
-  void _onCancelOrder(OrderData order) {
-    Navigator.pushNamed(context, '/order-tracking');
-  }
-
-  void _onReorder(OrderData order) {
-    Navigator.pushNamed(context, '/home');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${order.items.first} added to cart'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primary,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  void _showProductPicker(OrderModel order, List<int> unreviewed, Set<int> reviewed) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(child: Container(width: 40, height: 4,
+              decoration: BoxDecoration(color: AppColors.muted, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(height: 20),
+          Text('Select Product to Review',
+              style: AppTextStyles.sectionTitle.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 16),
+          ...unreviewed.map((pid) {
+            // We need product name; use simplified display
+            return ListTile(
+              leading: const Icon(Icons.coffee, color: AppColors.primary),
+              title: Text('Product #$pid', style: AppTextStyles.labelMedium),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.pushNamed(context, '/write-review',
+                    arguments: {'orderId': order.id, 'productId': pid});
+              },
+            );
+          }),
+          if (reviewed.isNotEmpty) ...[
+            const Divider(),
+            Text('Already Reviewed',
+                style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
+            ...reviewed.map((pid) => ListTile(
+                  leading: const Icon(Icons.check_circle, color: AppColors.success, size: 22),
+                  title: Text('Product #$pid', style: AppTextStyles.labelMedium.copyWith(color: AppColors.textMuted)),
+                  enabled: false,
+                )),
+          ],
+        ]),
       ),
     );
   }
 
-  void _onReview(OrderData order) {
-    Navigator.pushNamed(context, '/write-review');
-  }
-
-  Color _getStatusColor(String status) {
+  String _statusLabel(String status) {
     switch (status) {
-      case 'pending':
-        return const Color(0xFFF59E0B);
-      case 'preparing':
-        return const Color(0xFF3B82F6);
-      case 'delivering':
-        return const Color(0xFF8B5CF6);
-      case 'completed':
-        return AppColors.success;
-      case 'cancelled':
-        return AppColors.destructive;
-      default:
-        return AppColors.textMuted;
+      case 'pending_confirmation': return 'Pending';
+      case 'confirmed': return 'Confirmed';
+      case 'preparing': return 'Preparing';
+      case 'ready': return 'Ready';
+      case 'delivering': return 'Delivering';
+      case 'completed': return 'Completed';
+      case 'cancelled': return 'Cancelled';
+      default: return status;
     }
   }
 
-  String _getStatusLabel(String status) {
-    return status[0].toUpperCase() + status.substring(1);
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'pending_confirmation':
+      case 'confirmed': return const Color(0xFFF59E0B);
+      case 'preparing':
+      case 'ready': return const Color(0xFF3B82F6);
+      case 'delivering': return const Color(0xFF8B5CF6);
+      case 'completed': return AppColors.success;
+      case 'cancelled': return AppColors.destructive;
+      default: return AppColors.textMuted;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final op = context.watch<OrderProvider>();
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-              child: Text(
-                'My Orders',
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            child: Text('My Orders',
                 style: AppTextStyles.sectionTitle.copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildTabBar(),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildOrderList('all'),
-                  _buildOrderList('pending'),
-                  _buildOrderList('preparing'),
-                  _buildOrderList('delivering'),
-                  _buildOrderList('completed'),
-                  _buildOrderList('cancelled'),
-                ],
-              ),
-            ),
-          ],
-        ),
+                    fontSize: 22, fontWeight: FontWeight.bold)),
+          ),
+          const SizedBox(height: 16),
+          _buildTabBar(),
+          Expanded(
+            child: op.isLoadingHistory
+                ? const Center(child: CircularProgressIndicator())
+                : op.orders.isEmpty
+                    ? _buildEmpty()
+                    : TabBarView(
+                        controller: _tabController,
+                        children: _tabs.map((_) {
+                          // All tabs show filtered data from provider
+                          return RefreshIndicator(
+                            onRefresh: () => op.loadOrderHistory(),
+                            child: ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(24, 12, 24, 100),
+                              itemCount: op.orders.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 14),
+                              itemBuilder: (_, i) => _buildCard(op.orders[i]),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+          ),
+        ]),
       ),
       bottomNavigationBar: _buildBottomNav(),
     );
@@ -201,220 +201,136 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
         isScrollable: true,
         tabAlignment: TabAlignment.start,
         indicator: BoxDecoration(
-          color: AppColors.primary,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        indicatorSize: TabBarIndicatorSize.tab,
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(20)),
         labelColor: AppColors.white,
         unselectedLabelColor: AppColors.textMuted,
-        labelStyle:
-            AppTextStyles.labelSmall.copyWith(fontWeight: FontWeight.w700),
+        labelStyle: AppTextStyles.labelSmall
+            .copyWith(fontWeight: FontWeight.w700),
         unselectedLabelStyle: AppTextStyles.labelSmall,
         dividerColor: Colors.transparent,
-        splashFactory: NoSplash.splashFactory,
         padding: const EdgeInsets.all(4),
-        tabs: const [
-          Tab(text: 'All'),
-          Tab(text: 'Pending'),
-          Tab(text: 'Preparing'),
-          Tab(text: 'Delivering'),
-          Tab(text: 'Completed'),
-          Tab(text: 'Cancelled'),
-        ],
+        tabs: _tabs.map((t) => Tab(text: t)).toList(),
       ),
     );
   }
 
-  Widget _buildOrderList(String status) {
-    final orders = _getOrdersByStatus(status);
-
-    if (orders.isEmpty) {
-      return Center(
+  Widget _buildCard(OrderModel order) {
+    final sc = _statusColor(order.orderStatus);
+    return GestureDetector(
+      onTap: () => Navigator.pushNamed(context, '/order-tracking',
+          arguments: order.id),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4))
+            ]),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: AppColors.input,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.receipt_long_outlined,
-                color: AppColors.textMuted,
-                size: 44,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'No Orders',
-              style: AppTextStyles.sectionTitle.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Your $status orders will appear here.',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textMuted,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 100),
-      itemCount: orders.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 14),
-      itemBuilder: (context, index) {
-        return _buildOrderCard(orders[index]);
-      },
-    );
-  }
-
-  Widget _buildOrderCard(OrderData order) {
-    final statusColor = _getStatusColor(order.status);
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                order.orderNumber,
-                style: AppTextStyles.labelLarge.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text(order.orderCode,
+                  style: AppTextStyles.labelLarge
+                      .copyWith(fontWeight: FontWeight.w700)),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  _getStatusLabel(order.status),
-                  style: AppTextStyles.labelSmall.copyWith(
-                    color: statusColor,
-                    fontWeight: FontWeight.w700,
+                    color: sc.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20)),
+                child: Text(_statusLabel(order.orderStatus),
+                    style: AppTextStyles.labelSmall.copyWith(
+                        color: sc, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text(order.createdAt.substring(0, 16),
+                style: AppTextStyles.bodySmall
+                    .copyWith(color: AppColors.textMuted)),
+            const SizedBox(height: 12),
+            Text(
+                '${order.paymentMethod} · ${_statusLabel(order.paymentStatus)}',
+                style: AppTextStyles.bodySmall
+                    .copyWith(color: AppColors.textMuted)),
+            const SizedBox(height: 14),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('Total: ${(order.totalAmount ~/ 1000)}k',
+                  style: AppTextStyles.labelMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary)),
+              Row(children: [
+                if (order.orderStatus == OrderStatus.pendingConfirmation)
+                  GestureDetector(
+                    onTap: () => Navigator.pushNamed(
+                        context, '/order-tracking',
+                        arguments: order.id),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(20)),
+                      child: Text('Track',
+                          style: AppTextStyles.labelSmall.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700)),
+                    ),
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            order.date,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            order.items.join(', '),
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.text,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Total: \$${order.total.toStringAsFixed(2)}',
-                style: AppTextStyles.labelMedium.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
-                ),
-              ),
-              Row(
-                children: _buildOrderActions(order),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildOrderActions(OrderData order) {
-    switch (order.status) {
-      case 'pending':
-        return [
-          _buildActionButton('Cancel', AppColors.destructive,
-              () => _onCancelOrder(order)),
-          const SizedBox(width: 8),
-          _buildActionButton(
-              'Track', AppColors.primary, () => _onTrackOrder(order)),
-        ];
-      case 'preparing':
-      case 'delivering':
-        return [
-          _buildActionButton(
-              'Track', AppColors.primary, () => _onTrackOrder(order)),
-        ];
-      case 'completed':
-        return [
-          _buildActionButton(
-              'Review', AppColors.accent, () => _onReview(order)),
-          const SizedBox(width: 8),
-          _buildActionButton(
-              'Reorder', AppColors.primary, () => _onReorder(order)),
-        ];
-      case 'cancelled':
-        return [
-          _buildActionButton(
-              'Reorder', AppColors.primary, () => _onReorder(order)),
-        ];
-      default:
-        return [
-          _buildActionButton('View Details', AppColors.primary,
-              () => _onViewDetails(order)),
-        ];
-    }
-  }
-
-  Widget _buildActionButton(String label, Color color, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.labelSmall.copyWith(
-            color: color,
-            fontWeight: FontWeight.w700,
-          ),
+                if (order.orderStatus == OrderStatus.completed) ...[
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () => _onReviewTapped(order),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                          color: AppColors.accent.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(20)),
+                      child: Text('Review',
+                          style: AppTextStyles.labelSmall.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ],
+              ]),
+            ]),
+          ],
         ),
       ),
     );
   }
 
+  Widget _buildEmpty() {
+    return Center(
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(
+          width: 88,
+          height: 88,
+          decoration:
+              BoxDecoration(color: AppColors.input, shape: BoxShape.circle),
+          child: const Icon(Icons.receipt_long_outlined,
+              color: AppColors.textMuted, size: 44),
+        ),
+        const SizedBox(height: 20),
+        Text('No Orders',
+            style: AppTextStyles.sectionTitle.copyWith(
+                fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Text('Your orders will appear here.',
+            style: AppTextStyles.bodyMedium
+                .copyWith(color: AppColors.textMuted)),
+      ]),
+    );
+  }
+
+  // ── Bottom Nav ──────────────────────────────────────────────────────
   Widget _buildBottomNav() {
     return Container(
       decoration: BoxDecoration(
@@ -422,10 +338,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
+              color: AppColors.primary.withValues(alpha: 0.08),
+              blurRadius: 20,
+              offset: const Offset(0, -4))
         ],
       ),
       child: SafeArea(
@@ -436,15 +351,11 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildNavItem(
-                  0, Icons.home_outlined, Icons.home, 'Home'),
-              _buildNavItem(
-                  1, Icons.coffee_outlined, Icons.coffee, 'Menu'),
-              _buildNavItem(2, Icons.shopping_cart_outlined,
-                  Icons.shopping_cart, 'Cart'),
-              _buildNavItem(3, Icons.receipt_long, Icons.receipt_long, 'Orders'),
-              _buildNavItem(
-                  4, Icons.person_outline, Icons.person, 'Profile'),
+              _navItem(0, Icons.home_outlined, Icons.home, 'Home'),
+              _navItem(1, Icons.coffee_outlined, Icons.coffee, 'Menu'),
+              _navItem(2, Icons.shopping_cart_outlined, Icons.shopping_cart, 'Cart'),
+              _navItem(3, Icons.receipt_long, Icons.receipt_long, 'Orders'),
+              _navItem(4, Icons.person_outline, Icons.person, 'Profile'),
             ],
           ),
         ),
@@ -452,33 +363,23 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
     );
   }
 
-  Widget _buildNavItem(
-      int index, IconData icon, IconData activeIcon, String label) {
-    final isSelected = _selectedNavIndex == index;
+  Widget _navItem(int index, IconData icon, IconData activeIcon, String label) {
+    final sel = _selectedNavIndex == index;
     return GestureDetector(
       onTap: () => _onNavItemTapped(index),
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
         width: 64,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              color: isSelected ? AppColors.primary : AppColors.textMuted,
-              size: 26,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(sel ? activeIcon : icon,
+              color: sel ? AppColors.primary : AppColors.textMuted, size: 26),
+          const SizedBox(height: 4),
+          Text(label,
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? AppColors.primary : AppColors.textMuted,
-              ),
-            ),
-          ],
-        ),
+                  fontSize: 11,
+                  fontWeight: sel ? FontWeight.w600 : FontWeight.w500,
+                  color: sel ? AppColors.primary : AppColors.textMuted)),
+        ]),
       ),
     );
   }

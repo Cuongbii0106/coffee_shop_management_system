@@ -1,22 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/session/session_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-
-class CartItem {
-  final String name;
-  final String customization;
-  final double price;
-  int quantity;
-  final String imageUrl;
-
-  CartItem({
-    required this.name,
-    required this.customization,
-    required this.price,
-    required this.quantity,
-    required this.imageUrl,
-  });
-}
+import '../../data/models/cart_item_detail_model.dart';
+import '../../providers/cart_provider.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
@@ -26,60 +14,28 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  final double _deliveryFee = 1.50;
-  final double _discountRate = 0.15;
-
-  late List<CartItem> _items;
-
   @override
   void initState() {
     super.initState();
-    _items = [
-      CartItem(
-        name: 'Hazelnut Cappuccino',
-        customization: 'Medium · Normal sugar · Boba',
-        price: 6.20,
-        quantity: 1,
-        imageUrl:
-            'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=400',
-      ),
-      CartItem(
-        name: 'Classic Latte',
-        customization: 'Large · Less sugar · No topping',
-        price: 11.00,
-        quantity: 2,
-        imageUrl:
-            'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400',
-      ),
-      CartItem(
-        name: 'Vanilla Cold Brew',
-        customization: 'Medium · Normal ice',
-        price: 5.80,
-        quantity: 1,
-        imageUrl:
-            'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=400',
-      ),
-    ];
+    WidgetsBinding.instance.addPostFrameCallback((_) => _guardAndLoad());
   }
 
-  double get _subtotal {
-    double total = 0;
-    for (final item in _items) {
-      total += item.price * item.quantity;
+  Future<void> _guardAndLoad() async {
+    final cid = await SessionManager.getCustomerId();
+    if (cid == null) {
+      if (mounted) {
+        Navigator.pushReplacementNamed(context, '/login');
+      }
+      return;
     }
-    return total;
-  }
-
-  double get _discount => _subtotal * _discountRate;
-
-  double get _total => _subtotal - _discount + _deliveryFee;
-
-  int get _itemCount {
-    int count = 0;
-    for (final item in _items) {
-      count += item.quantity;
+    if (mounted) {
+      final cartProvider = context.read<CartProvider>();
+      if (cartProvider.customerId == null) {
+        await cartProvider.initializeForCustomer(cid);
+      } else {
+        await cartProvider.loadCart();
+      }
     }
-    return count;
   }
 
   void _onBack() {
@@ -90,31 +46,75 @@ class _CartScreenState extends State<CartScreen> {
     }
   }
 
-  void _onIncrease(int index) {
-    setState(() {
-      _items[index].quantity++;
-    });
+  Future<void> _onIncrease(CartItemDetailModel detail) async {
+    final cartProvider = context.read<CartProvider>();
+    await cartProvider.increaseQuantity(detail.cartItem.id!);
   }
 
-  void _onDecrease(int index) {
-    if (_items[index].quantity > 1) {
-      setState(() {
-        _items[index].quantity--;
-      });
-    }
+  Future<void> _onDecrease(CartItemDetailModel detail) async {
+    if (detail.cartItem.quantity <= 1) return;
+    final cartProvider = context.read<CartProvider>();
+    await cartProvider.decreaseQuantity(detail.cartItem.id!);
   }
 
-  void _onDelete(int index) {
-    setState(() {
-      _items.removeAt(index);
-    });
-  }
-
-  void _onAppliedTap() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Discount already applied'),
-        behavior: SnackBarBehavior.floating,
+  void _onDelete(CartItemDetailModel detail) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.delete_outline,
+                  color: AppColors.destructive, size: 40),
+              const SizedBox(height: 16),
+              Text('Remove Item',
+                  style: AppTextStyles.sectionTitle.copyWith(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text('Remove this item from your cart?',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyMedium
+                      .copyWith(color: AppColors.textMuted)),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.muted),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await context
+                            .read<CartProvider>()
+                            .removeItem(detail.cartItem.id!);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.destructive,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Text('Remove'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -123,13 +123,19 @@ class _CartScreenState extends State<CartScreen> {
     Navigator.pushNamed(context, '/checkout');
   }
 
-  void _onBackToMenu() {
-    Navigator.pushNamed(context, '/home');
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isEmpty = _items.isEmpty;
+    final cartProvider = context.watch<CartProvider>();
+    final items = cartProvider.items;
+    final isEmpty = items.isEmpty;
+
+    if (cartProvider.isLoading && isEmpty) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -141,26 +147,23 @@ class _CartScreenState extends State<CartScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildHeader(),
+                    _buildHeader(cartProvider.itemCount),
                     const SizedBox(height: 20),
-                    ..._items.asMap().entries.map(
-                          (entry) => Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: _buildCartItemCard(entry.key),
-                          ),
-                        ),
-                    _buildDiscountCard(),
-                    const SizedBox(height: 16),
-                    _buildOrderSummaryCard(),
+                    ...items.map((detail) => Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: _buildCartItemCard(detail),
+                        )),
+                    _buildOrderSummaryCard(cartProvider),
                   ],
                 ),
               ),
       ),
-      bottomNavigationBar: isEmpty ? null : _buildCheckoutBar(),
+      bottomNavigationBar:
+          isEmpty ? null : _buildCheckoutBar(cartProvider),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(int itemCount) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -180,45 +183,40 @@ class _CartScreenState extends State<CartScreen> {
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.arrow_back,
-              color: AppColors.text,
-              size: 22,
-            ),
+            child: const Icon(Icons.arrow_back,
+                color: AppColors.text, size: 22),
           ),
         ),
-        Text(
-          'My Cart',
-          style: AppTextStyles.sectionTitle.copyWith(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        Text('My Cart',
+            style: AppTextStyles.sectionTitle.copyWith(
+                fontSize: 20, fontWeight: FontWeight.bold)),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: AppColors.primary,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Text(
-            '$_itemCount items',
-            style: AppTextStyles.labelSmall.copyWith(
-              color: AppColors.white,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          child: Text('$itemCount items',
+              style: AppTextStyles.labelSmall.copyWith(
+                  color: AppColors.white,
+                  fontWeight: FontWeight.w700)),
         ),
       ],
     );
   }
 
-  Widget _buildCartItemCard(int index) {
-    final item = _items[index];
+  Widget _buildCartItemCard(CartItemDetailModel detail) {
+    final item = detail.cartItem;
+    final lineTotal = detail.lineTotal;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(24),
+        border: detail.isAvailable
+            ? null
+            : Border.all(color: AppColors.destructive, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.06),
@@ -235,7 +233,7 @@ class _CartScreenState extends State<CartScreen> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(18),
                 child: Image.network(
-                  item.imageUrl,
+                  detail.productImagePath ?? '',
                   width: 80,
                   height: 80,
                   fit: BoxFit.cover,
@@ -247,11 +245,8 @@ class _CartScreenState extends State<CartScreen> {
                         color: AppColors.muted,
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: const Icon(
-                        Icons.coffee,
-                        color: AppColors.textMuted,
-                        size: 32,
-                      ),
+                      child: const Icon(Icons.coffee,
+                          color: AppColors.textMuted, size: 32),
                     );
                   },
                 ),
@@ -265,34 +260,54 @@ class _CartScreenState extends State<CartScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            item.name,
-                            style: AppTextStyles.labelLarge.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          child: Text(detail.productName,
+                              style: AppTextStyles.labelLarge.copyWith(
+                                  fontWeight: FontWeight.w700),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
                         ),
                         GestureDetector(
-                          onTap: () => _onDelete(index),
-                          child: const Icon(
-                            Icons.delete_outline,
-                            color: AppColors.destructive,
-                            size: 22,
-                          ),
+                          onTap: () => _onDelete(detail),
+                          child: const Icon(Icons.delete_outline,
+                              color: AppColors.destructive,
+                              size: 22),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      item.customization,
+                      '${item.sizeName} · ${item.sugarLevel} sugar · ${item.iceLevel} ice',
                       style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textMuted,
-                      ),
+                          color: AppColors.textMuted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (detail.toppings.isNotEmpty)
+                      Text(
+                        detail.toppings
+                            .map((t) => t.toppingName)
+                            .join(', '),
+                        style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textMuted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (!detail.isAvailable)
+                      Container(
+                        margin: const EdgeInsets.only(top: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.destructive
+                              .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text('Unavailable',
+                            style: AppTextStyles.labelSmall.copyWith(
+                                color: AppColors.destructive,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 10)),
+                      ),
                   ],
                 ),
               ),
@@ -302,15 +317,13 @@ class _CartScreenState extends State<CartScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '\$${item.price.toStringAsFixed(2)}',
-                style: AppTextStyles.labelLarge.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                ),
-              ),
-              _buildQuantityControl(index),
+              Text('${(lineTotal ~/ 1000)}k',
+                  style: AppTextStyles.labelLarge.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18)),
+              if (detail.isAvailable)
+                _buildQuantityControl(detail),
             ],
           ),
         ],
@@ -318,12 +331,12 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildQuantityControl(int index) {
-    final item = _items[index];
+  Widget _buildQuantityControl(CartItemDetailModel detail) {
+    final item = detail.cartItem;
     return Row(
       children: [
         GestureDetector(
-          onTap: () => _onDecrease(index),
+          onTap: () => _onDecrease(detail),
           child: Container(
             width: 36,
             height: 36,
@@ -336,27 +349,22 @@ class _CartScreenState extends State<CartScreen> {
                 width: 1.5,
               ),
             ),
-            child: Icon(
-              Icons.remove,
-              color: item.quantity > 1
-                  ? AppColors.primary
-                  : AppColors.textMuted.withValues(alpha: 0.5),
-              size: 18,
-            ),
+            child: Icon(Icons.remove,
+                color: item.quantity > 1
+                    ? AppColors.primary
+                    : AppColors.textMuted.withValues(alpha: 0.5),
+                size: 18),
           ),
         ),
         SizedBox(
           width: 36,
-          child: Text(
-            '${item.quantity}',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.labelLarge.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          child: Text('${item.quantity}',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.labelLarge
+                  .copyWith(fontWeight: FontWeight.w700)),
         ),
         GestureDetector(
-          onTap: () => _onIncrease(index),
+          onTap: () => _onIncrease(detail),
           child: Container(
             width: 36,
             height: 36,
@@ -364,112 +372,15 @@ class _CartScreenState extends State<CartScreen> {
               color: AppColors.primary,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.add,
-              color: AppColors.white,
-              size: 18,
-            ),
+            child: const Icon(Icons.add,
+                color: AppColors.white, size: 18),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildDiscountCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Discount Code',
-            style: AppTextStyles.labelLarge.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.input,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.local_offer_outlined,
-                        color: AppColors.primary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'BREW2FREE',
-                        style: AppTextStyles.labelMedium.copyWith(
-                          color: AppColors.text,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              GestureDetector(
-                onTap: _onAppliedTap,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.check,
-                        color: AppColors.success,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Applied',
-                        style: AppTextStyles.labelMedium.copyWith(
-                          color: AppColors.success,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOrderSummaryCard() {
+  Widget _buildOrderSummaryCard(CartProvider cartProvider) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -485,79 +396,83 @@ class _CartScreenState extends State<CartScreen> {
       ),
       child: Column(
         children: [
-          _buildSummaryRow('Subtotal', '\$${_subtotal.toStringAsFixed(2)}'),
-          const SizedBox(height: 10),
           _buildSummaryRow(
-            'Discount (${(_discountRate * 100).toInt()}%)',
-            '-\$${_discount.toStringAsFixed(2)}',
-            valueColor: AppColors.success,
-          ),
+              'Subtotal', '${(cartProvider.subtotal ~/ 1000)}k'),
           const SizedBox(height: 10),
-          _buildSummaryRow(
-            'Delivery Fee',
-            '\$${_deliveryFee.toStringAsFixed(2)}',
-          ),
+          _buildSummaryRow('Discount', 'at Checkout',
+              valueColor: AppColors.textMuted),
+          const SizedBox(height: 10),
+          _buildSummaryRow('Delivery Fee', 'at Checkout',
+              valueColor: AppColors.textMuted),
           const SizedBox(height: 14),
           const Divider(color: AppColors.muted, height: 1),
           const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Total',
-                style: AppTextStyles.sectionTitle.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                '\$${_total.toStringAsFixed(2)}',
-                style: AppTextStyles.sectionTitle.copyWith(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
-                ),
-              ),
+              Text('Total',
+                  style: AppTextStyles.sectionTitle.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold)),
+              Text('${(cartProvider.subtotal ~/ 1000)}k',
+                  style: AppTextStyles.sectionTitle.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary)),
             ],
           ),
+          if (cartProvider.hasUnavailableItem) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color:
+                    AppColors.destructive.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.warning_amber,
+                      color: AppColors.destructive, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Some items are unavailable. Please remove them before checkout.',
+                      style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.destructive),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildSummaryRow(
-    String label,
-    String value, {
-    Color? valueColor,
-  }) {
+  Widget _buildSummaryRow(String label, String value,
+      {Color? valueColor}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: AppColors.textMuted,
-          ),
-        ),
-        Text(
-          value,
-          style: AppTextStyles.labelMedium.copyWith(
-            color: valueColor ?? AppColors.text,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Text(label,
+            style: AppTextStyles.bodyMedium
+                .copyWith(color: AppColors.textMuted)),
+        Text(value,
+            style: AppTextStyles.labelMedium.copyWith(
+                fontWeight: FontWeight.w600,
+                color: valueColor ?? AppColors.text)),
       ],
     );
   }
 
-  Widget _buildCheckoutBar() {
+  Widget _buildCheckoutBar(CartProvider cartProvider) {
+    final disabled =
+        cartProvider.items.isEmpty || cartProvider.hasUnavailableItem;
     return Container(
       padding: EdgeInsets.fromLTRB(
-        24,
-        16,
-        24,
-        16 + MediaQuery.of(context).padding.bottom,
-      ),
+          24, 16, 24, 16 + MediaQuery.of(context).padding.bottom),
       decoration: BoxDecoration(
         color: AppColors.card,
         boxShadow: [
@@ -572,21 +487,20 @@ class _CartScreenState extends State<CartScreen> {
         width: double.infinity,
         height: 60,
         child: ElevatedButton(
-          onPressed: _onCheckout,
+          onPressed: disabled ? null : _onCheckout,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: AppColors.white,
+            disabledBackgroundColor: AppColors.muted,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
           ),
           child: Text(
-            'Checkout · \$${_total.toStringAsFixed(2)}',
+            'Checkout · ${(cartProvider.subtotal ~/ 1000)}k',
             style: AppTextStyles.button.copyWith(
-              fontSize: 17,
-              color: AppColors.white,
-            ),
+                fontSize: 17, color: AppColors.white),
           ),
         ),
       ),
@@ -599,7 +513,7 @@ class _CartScreenState extends State<CartScreen> {
       child: Column(
         children: [
           const SizedBox(height: 16),
-          _buildHeader(),
+          _buildHeader(0),
           const SizedBox(height: 80),
           Container(
             width: 120,
@@ -608,34 +522,26 @@ class _CartScreenState extends State<CartScreen> {
               color: AppColors.input,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.shopping_cart_outlined,
-              size: 64,
-              color: AppColors.textMuted,
-            ),
+            child: const Icon(Icons.shopping_cart_outlined,
+                size: 64, color: AppColors.textMuted),
           ),
           const SizedBox(height: 24),
-          Text(
-            'Your cart is empty',
-            style: AppTextStyles.sectionTitle.copyWith(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          Text('Your cart is empty',
+              style: AppTextStyles.sectionTitle.copyWith(
+                  fontSize: 22, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          Text(
-            'Add your favorite drinks to get started.',
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.textMuted,
-            ),
-            textAlign: TextAlign.center,
-          ),
+          Text('Add your favorite drinks to get started.',
+              style: AppTextStyles.bodyMedium
+                  .copyWith(color: AppColors.textMuted),
+              textAlign: TextAlign.center),
           const SizedBox(height: 32),
           SizedBox(
             width: double.infinity,
             height: 56,
             child: ElevatedButton(
-              onPressed: _onBackToMenu,
+              onPressed: () {
+                Navigator.pushReplacementNamed(context, '/home');
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white,
@@ -644,10 +550,8 @@ class _CartScreenState extends State<CartScreen> {
                   borderRadius: BorderRadius.circular(18),
                 ),
               ),
-              child: Text(
-                'Back to Menu',
-                style: AppTextStyles.button,
-              ),
+              child: Text('Back to Menu',
+                  style: AppTextStyles.button),
             ),
           ),
         ],

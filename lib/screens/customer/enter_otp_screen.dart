@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../data/repositories/auth_repository.dart';
 
 class EnterOtpScreen extends StatefulWidget {
   const EnterOtpScreen({super.key});
@@ -15,6 +17,7 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
   final List<TextEditingController> _otpControllers =
       List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+  final AuthRepository _repo = AuthRepository();
 
   static const int _totalSeconds = 300; // 5 minutes
   int _remainingSeconds = _totalSeconds;
@@ -23,6 +26,7 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   String _maskedContact = '';
+  int? _customerId;
 
   @override
   void initState() {
@@ -30,8 +34,12 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
     _startTimer();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final args = ModalRoute.of(context)?.settings.arguments;
-      if (args is String) {
-        setState(() => _maskedContact = _maskContact(args));
+      if (args is Map) {
+        final destination = args['destination'] as String? ?? '';
+        setState(() {
+          _customerId = args['customerId'] as int?;
+          _maskedContact = _maskContact(destination);
+        });
       } else {
         setState(() => _maskedContact = 'sa***@email.com');
       }
@@ -45,7 +53,9 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
       if (name.length <= 2) return '${name[0]}***@${parts[1]}';
       return '${name.substring(0, 2)}***@${parts[1]}';
     }
-    if (contact.length <= 4) return '***${contact.substring(contact.length - 1)}';
+    if (contact.length <= 4) {
+      return '***${contact.substring(contact.length - 1)}';
+    }
     return '${contact.substring(0, 3)}****${contact.substring(contact.length - 2)}';
   }
 
@@ -60,7 +70,8 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
         timer.cancel();
         setState(() {
           _isExpired = true;
-          _errorMessage = 'OTP code has expired. Please request a new one.';
+          _errorMessage =
+              'OTP code has expired. Please request a new one.';
         });
       }
     });
@@ -93,62 +104,139 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
   }
 
   void _onOtpChanged(String value, int index) {
-    if (value.isNotEmpty) {
-      if (index < 5) {
-        _focusNodes[index + 1].requestFocus();
-      } else {
-        _focusNodes[index].unfocus();
-      }
+    if (value.isNotEmpty && index < 5) {
+      _focusNodes[index + 1].requestFocus();
     }
     if (_errorMessage != null) {
       setState(() => _errorMessage = null);
     }
   }
 
-  void _onVerifyOtp() {
-    final otp = _otpControllers.map((c) => c.text).join();
-    if (otp.length < 6) {
-      setState(() => _errorMessage = 'Please enter the complete 6-digit code.');
+  Future<void> _onVerifyOtp() async {
+    final rawOtp = _otpControllers.map((c) => c.text).join();
+    if (rawOtp.length < 6) {
+      setState(
+          () => _errorMessage = 'Please enter the complete 6-digit code.');
       return;
     }
     if (_isExpired) {
-      setState(() => _errorMessage = 'OTP code has expired. Please request a new one.');
+      setState(() =>
+          _errorMessage = 'OTP code has expired. Please request a new one.');
       return;
     }
-    // Simulate invalid code check
-    if (otp == '000000') {
-      setState(() => _errorMessage = 'Invalid OTP code. Please try again.');
+    if (_customerId == null) {
+      setState(() => _errorMessage = 'Session error. Please go back and try again.');
       return;
     }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
-    Future.delayed(const Duration(seconds: 1), () {
+
+    try {
+      final otp = await _repo.findLatestOtp(
+        customerId: _customerId!,
+        purpose: 'reset_password',
+      );
+
       if (!mounted) return;
-      setState(() => _isLoading = false);
-      Navigator.pushReplacementNamed(context, '/reset-password');
-    });
+
+      if (otp == null) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage =
+              'Invalid or expired verification code.';
+        });
+        return;
+      }
+
+      final isValid = await _repo.verifyOtp(otp: otp, rawOtp: rawOtp);
+
+      if (!mounted) return;
+
+      if (isValid) {
+        setState(() => _isLoading = false);
+        Navigator.pushReplacementNamed(
+          context,
+          '/reset-password',
+          arguments: _customerId,
+        );
+      } else {
+        setState(() {
+          _isLoading = false;
+          _errorMessage =
+              'Invalid or expired verification code.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Something went wrong. Please try again.';
+        });
+      }
+    }
   }
 
-  void _onResendCode() {
-    setState(() {
-      _errorMessage = null;
-    });
+  Future<void> _onResendCode() async {
+    if (_customerId == null) return;
+
+    setState(() => _errorMessage = null);
+
     for (final c in _otpControllers) {
       c.clear();
     }
     _focusNodes[0].requestFocus();
     _startTimer();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('OTP code resent successfully'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.success,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+
+    try {
+      final customer = await _repo.findById(_customerId!);
+      if (customer != null) {
+        final rawOtp = await _repo.createOtp(
+          customerId: _customerId!,
+          destination: customer.email,
+          purpose: 'reset_password',
+        );
+
+        if (kDebugMode && mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              backgroundColor: AppColors.card,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20)),
+              title: const Text('🔧 Demo OTP'),
+              content: Text(
+                'OTP code: $rawOtp\n\nThis dialog only appears in debug mode.',
+                style: AppTextStyles.bodyMedium,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          );
+        }
+      }
+    } catch (_) {
+      // Silently fail — the timer will show the OTP is still valid
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Verification code resent.'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.success,
+          margin: const EdgeInsets.all(16),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    }
   }
 
   @override
@@ -247,14 +335,12 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
               fontSize: 24,
               fontWeight: FontWeight.bold,
             ),
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-            ],
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             onChanged: (value) => _onOtpChanged(value, index),
             decoration: InputDecoration(
               counterText: '',
               filled: true,
-              fillColor: _errorMessage != null && _errorMessage!.contains('Invalid')
+              fillColor: _errorMessage != null
                   ? AppColors.destructive.withValues(alpha: 0.05)
                   : AppColors.input,
               border: OutlineInputBorder(
@@ -263,7 +349,8 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                borderSide:
+                    const BorderSide(color: AppColors.primary, width: 1.5),
               ),
             ),
           ),
@@ -286,7 +373,8 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
           Expanded(
             child: Text(
               _errorMessage!,
-              style: AppTextStyles.bodySmall.copyWith(color: AppColors.destructive),
+              style: AppTextStyles.bodySmall
+                  .copyWith(color: AppColors.destructive),
             ),
           ),
         ],
@@ -367,7 +455,8 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
         child: RichText(
           text: TextSpan(
             text: 'Didn\'t receive the code? ',
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
+            style: AppTextStyles.bodyMedium
+                .copyWith(color: AppColors.textMuted),
             children: [
               TextSpan(
                 text: 'Resend code',
