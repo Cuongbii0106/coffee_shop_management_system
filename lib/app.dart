@@ -6,6 +6,23 @@ import 'providers/cart_provider.dart';
 import 'providers/checkout_provider.dart';
 import 'providers/order_provider.dart';
 import 'providers/review_provider.dart';
+import 'providers/staff_order_provider.dart';
+import 'providers/staff_menu_provider.dart';
+import 'providers/staff_promotion_provider.dart';
+import 'providers/staff_report_provider.dart';
+import 'providers/staff_feedback_provider.dart';
+import 'screens/staff/staff_discounts_screen.dart';
+import 'screens/staff/staff_create_discount_screen.dart';
+import 'screens/staff/staff_reports_screen.dart';
+import 'screens/staff/staff_feedback_screen.dart';
+import 'screens/staff/staff_menu_screen.dart';
+import 'screens/staff/staff_categories_screen.dart';
+import 'screens/staff/staff_add_product_screen.dart';
+import 'screens/staff/staff_edit_product_screen.dart';
+import 'providers/notification_provider.dart';
+import 'screens/customer/notifications_screen.dart';
+import 'screens/staff/staff_orders_screen.dart';
+import 'screens/staff/staff_order_detail_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/customer/home_screen.dart';
@@ -50,6 +67,24 @@ class BrewMateApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => ReviewProvider(),
         ),
+        ChangeNotifierProvider(
+          create: (_) => StaffOrderProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => NotificationProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => StaffMenuProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => StaffPromotionProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => StaffReportProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => StaffFeedbackProvider(),
+        ),
       ],
       child: MaterialApp(
         title: 'BrewMate',
@@ -77,6 +112,19 @@ class BrewMateApp extends StatelessWidget {
           '/address-management': (context) => const AddressManagementScreen(),
           '/change-password': (context) => const ChangePasswordScreen(),
           '/admin': (context) => const AdminNavigationHolder(),
+          '/staff': (context) => const StaffNavigationHolder(),
+          '/staff/orders': (context) => const StaffOrdersScreen(),
+          '/staff/order-detail': (context) => const StaffOrderDetailScreen(),
+          '/staff/menu': (context) => const StaffMenuScreen(),
+          '/staff/categories': (context) => const StaffCategoriesScreen(),
+          '/staff/product/add': (context) => const StaffAddProductScreen(),
+          '/staff/product/edit': (context) => const StaffEditProductScreen(),
+          '/staff/discounts': (context) => const StaffDiscountsScreen(),
+          '/staff/discount/create': (context) => const StaffCreateDiscountScreen(),
+          '/staff/discount/edit': (context) => const StaffCreateDiscountScreen(),
+          '/staff/reports': (context) => const StaffReportsScreen(),
+          '/staff/feedback': (context) => const StaffFeedbackScreen(),
+          '/notifications': (context) => const NotificationsScreen(),
         },
       ),
     );
@@ -99,9 +147,10 @@ class AuthGate extends StatelessWidget {
     }
 
     if (authProvider.isLoggedIn) {
-      final user = authProvider.currentUser!;
-      if (user.role == 'admin' || user.role == 'staff') {
+      if (authProvider.isAdmin) {
         return const AdminNavigationHolder();
+      } else if (authProvider.isStaff) {
+        return const StaffNavigationHolder();
       } else {
         return const CustomerHomeScreen();
       }

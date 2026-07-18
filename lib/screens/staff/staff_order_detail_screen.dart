@@ -1,335 +1,224 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
-import '../../models/order.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../providers/staff_order_provider.dart';
 
-class StaffOrderDetailScreen extends StatelessWidget {
-  final Order order;
+class StaffOrderDetailScreen extends StatefulWidget {
+  const StaffOrderDetailScreen({super.key});
 
-  const StaffOrderDetailScreen({super.key, required this.order});
+  @override
+  State<StaffOrderDetailScreen> createState() => _StaffOrderDetailScreenState();
+}
+
+class _StaffOrderDetailScreenState extends State<StaffOrderDetailScreen> {
+  int? _orderId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      final oid = args is int ? args : null;
+      if (oid != null) {
+        _orderId = oid;
+        context.read<StaffOrderProvider>().loadOrderDetail(oid);
+      }
+    });
+  }
+
+  Future<void> _onUpdateStatus() async {
+    if (_orderId == null) return;
+    final p = context.read<StaffOrderProvider>();
+    final order = p.selectedOrder;
+    if (order == null) return;
+
+    String actionLabel;
+    final status = order['order_status'] as String;
+    switch (status) {
+      case 'pending_confirmation': actionLabel = 'Confirm Order'; break;
+      case 'confirmed': actionLabel = 'Start Preparing'; break;
+      case 'preparing': actionLabel = 'Mark Ready'; break;
+      case 'ready': actionLabel = 'Start Delivery'; break;
+      case 'delivering': actionLabel = 'Complete Order'; break;
+      default: return;
+    }
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(actionLabel),
+        content: Text('Are you sure you want to $actionLabel?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    final ok = await p.updateStatus(_orderId!);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ok ? '$actionLabel successful.' : (p.error ?? 'Action failed. The order may have already changed.')),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: ok ? AppColors.success : AppColors.destructive,
+          margin: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.watch<StaffOrderProvider>();
+    final o = p.selectedOrder;
+
+    if (p.isLoading || o == null) {
+      return Scaffold(backgroundColor: AppColors.background,
+          body: const Center(child: CircularProgressIndicator()));
+    }
+
+    final status = o['order_status'] as String;
+    final canAct = ['pending_confirmation', 'confirmed', 'preparing', 'ready', 'delivering'].contains(status);
+    final isBlocked = status == 'completed' || status == 'cancelled';
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: AppColors.text, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Row(
-          children: [
-            Text(
-              'Order #${order.id}',
-              style: const TextStyle(
-                color: AppColors.text,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(width: 12),
+        title: Text(o['order_code'] as String,
+            style: AppTextStyles.sectionTitle.copyWith(fontSize: 20, fontWeight: FontWeight.bold)),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () => p.loadOrderDetail(_orderId!),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                order.status,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue,
-                ),
-              ),
+              width: double.infinity, padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(24)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Customer', style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                _row('Name', o['customer_name'] as String? ?? ''),
+                _row('Phone', o['customer_phone'] as String? ?? ''),
+                _row('Address', o['delivery_address'] as String? ?? ''),
+                _row('Status', _label(status)),
+                _row('Payment', '${o['payment_method']} · ${_label(o['payment_status'] as String? ?? '')}'),
+                if (o['employee_name'] != null) _row('Processed By', o['employee_name'] as String),
+              ]),
             ),
-          ],
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildCustomerBlock(),
-            const SizedBox(height: 24),
-            _buildOrderItemsBlock(),
-            const SizedBox(height: 24),
-            if (order.notes != null && order.notes!.isNotEmpty) ...[
-              _buildNotesBlock(),
-              const SizedBox(height: 100), // padding for bottom button
-            ],
-          ],
-        ),
-      ),
-      bottomSheet: Container(
-        color: AppColors.background,
-        padding: const EdgeInsets.all(20),
-        child: SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () {
-              // Accept Order or Update Status
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(24)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Items', style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                ...p.selectedItems.map((item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(item.orderItem.productName, style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600)),
+                      Text('${item.orderItem.sizeName} · ${item.orderItem.sugarLevel} · ${item.orderItem.iceLevel}',
+                          style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
+                      if (item.toppings.isNotEmpty)
+                        Text(item.toppings.map((t) => t.toppingName).join(', '),
+                            style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
+                    ])),
+                    Text('×${item.orderItem.quantity}', style: AppTextStyles.bodySmall),
+                    const SizedBox(width: 12),
+                    Text('${(item.lineTotal ~/ 1000)}k', style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600)),
+                  ]),
+                )),
+                const Divider(),
+                _sumRow('Subtotal', '${(o['subtotal'] as int? ?? 0) ~/ 1000}k'),
+                if ((o['discount_amount'] as int? ?? 0) > 0)
+                  _sumRow('Discount', '-${(o['discount_amount'] as int) ~/ 1000}k', color: AppColors.success),
+                _sumRow('Delivery', '${(o['delivery_fee'] as int? ?? 0) ~/ 1000}k'),
+                _sumRow('Total', '${(o['total_amount'] as int? ?? 0) ~/ 1000}k',
+                    valueStyle: AppTextStyles.labelLarge.copyWith(color: AppColors.primary, fontWeight: FontWeight.w700)),
+                if (o['voucher_code'] != null) _sumRow('Voucher', o['voucher_code'] as String, color: AppColors.success),
+              ]),
             ),
-            child: const Text(
-              'Accept Order',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCustomerBlock() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'CUSTOMER',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 20,
-                backgroundImage: NetworkImage(
-                  'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      order.customerName,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    Text(
-                      order.customerPhone,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            if (p.selectedHistory.isNotEmpty) ...[
+              const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.send_outlined, color: AppColors.textMuted, size: 20),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(24)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Status History', style: AppTextStyles.labelLarge.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  ...p.selectedHistory.map((h) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('${h['from_status'] ?? '—'} → ${h['to_status']} · ${(h['created_at'] as String).substring(0, 16)}',
+                        style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
+                  )),
+                ]),
               ),
             ],
-          ),
-        ],
+            const SizedBox(height: 100),
+          ]),
+        ),
       ),
+      bottomNavigationBar: canAct && !isBlocked
+          ? Container(
+              padding: EdgeInsets.fromLTRB(24, 16, 24, 16 + MediaQuery.of(context).padding.bottom),
+              decoration: BoxDecoration(color: AppColors.card, boxShadow: [
+                BoxShadow(color: AppColors.primary.withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, -4))
+              ]),
+              child: SafeArea(top: false, child: SizedBox(width: double.infinity, height: 52,
+                child: ElevatedButton(
+                  onPressed: p.isUpdating ? null : _onUpdateStatus,
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                  child: p.isUpdating
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(AppColors.white)))
+                      : Text(_actionLabel(status), style: AppTextStyles.button.copyWith(color: AppColors.white)),
+                ),
+              )),
+            )
+          : null,
     );
   }
 
-  Widget _buildOrderItemsBlock() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'ORDER ITEMS',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: order.items.length,
-            separatorBuilder: (context, index) => const Divider(color: AppColors.muted, height: 32),
-            itemBuilder: (context, index) {
-              final item = order.items[index];
-              List<String> options = [];
-              if (item.size != null) options.add(item.size!);
-              if (item.sugarLevel != null) options.add(item.sugarLevel!);
-              if (item.toppings != null && item.toppings!.isNotEmpty) {
-                options.addAll(item.toppings!);
-              }
-              String subtitle = options.join(' · ');
+  String _label(String s) => s.replaceAll('_', ' ').split(' ').map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
 
-              return Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      item.product.imageUrl,
-                      width: 50,
-                      height: 50,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.image, color: Colors.grey),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.product.name,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.text,
-                          ),
-                        ),
-                        if (subtitle.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4.0),
-                            child: Text(
-                              subtitle,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '\$${item.price.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.text,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const Divider(color: AppColors.muted, height: 40, thickness: 1),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Total',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.text,
-                ),
-              ),
-              Text(
-                '\$${order.total.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.text,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+  String _actionLabel(String status) {
+    switch (status) {
+      case 'pending_confirmation': return 'Confirm Order';
+      case 'confirmed': return 'Start Preparing';
+      case 'preparing': return 'Mark Ready';
+      case 'ready': return 'Start Delivery';
+      case 'delivering': return 'Complete Order';
+      default: return '';
+    }
   }
 
-  Widget _buildNotesBlock() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'NOTES',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF9E6), // Light yellow warning bg
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    order.notes!,
-                    style: const TextStyle(
-                      color: AppColors.text,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _row(String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Text(label, style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
+      Expanded(child: Text(value, textAlign: TextAlign.end, style: AppTextStyles.bodyMedium)),
+    ]),
+  );
+
+  Widget _sumRow(String label, String value, {TextStyle? valueStyle, Color? color}) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Text(label, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)),
+      Text(value, style: valueStyle ?? AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600, color: color ?? AppColors.text)),
+    ]),
+  );
 }

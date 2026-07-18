@@ -14,7 +14,7 @@ class AppDatabase {
   static Database? _database;
 
   /// The current schema version. Increment when changing tables.
-  static const int _version = 2;
+  static const int _version = 5;
 
   // ── Initialization ─────────────────────────────────────────────────────
 
@@ -51,7 +51,15 @@ class AppDatabase {
       await db.execute(tableSql);
     }
     await _createIndexes(db);
+    for (final idx in DatabaseTables.menuIndexes) {
+      await db.execute(idx);
+    }
     await DatabaseSeeder.seed(db);
+    // Ensure all products have at least one size
+    await db.rawInsert('''
+      INSERT OR IGNORE INTO product_sizes (product_id, name, extra_price)
+      SELECT id, 'Standard', 0 FROM products
+    ''');
   }
 
   Future<void> _createIndexes(Database db) async {
@@ -63,12 +71,47 @@ class AppDatabase {
     await db.execute('CREATE INDEX IF NOT EXISTS idx_cart_items_cart_key ON cart_items(cart_id, customization_key)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_feedbacks_product ON feedbacks(product_id)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_recent_searches_customer ON recent_searches(customer_id, searched_at)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_notifications_customer_created ON notifications(customer_id, created_at)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_notifications_customer_read ON notifications(customer_id, is_read)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_notifications_order ON notifications(order_id)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_employees_email ON employees(email)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_employees_phone ON employees(phone)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_employees_code ON employees(employee_code)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_employees_role_status ON employees(role_id, status)');
   }
 
   /// Handle future schema migrations.
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await _createIndexes(db);
+    }
+    if (oldVersion < 3) {
+      await db.execute(DatabaseTables.createRoles);
+      await db.execute(DatabaseTables.createEmployees);
+      await db.execute(DatabaseTables.createNotifications);
+      await _createIndexes(db);
+      await DatabaseSeeder.seedRolesAndEmployees(db);
+    }
+    if (oldVersion < 4) {
+      await db.execute(DatabaseTables.alterOrdersAddProcessedBy);
+      await db.execute(DatabaseTables.alterOrdersAddUpdatedAt);
+      await db.execute(DatabaseTables.createOrderStatusHistory);
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_orders_processed_by ON orders(processed_by_employee_id)');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(order_status, created_at)');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_order_status_history_order ON order_status_history(order_id, created_at)');
+      await db.execute('CREATE INDEX IF NOT EXISTS idx_order_status_history_employee ON order_status_history(employee_id, created_at)');
+    }
+    if (oldVersion < 5) {
+      await db.execute(DatabaseTables.createAuditLogs);
+      for (final idx in DatabaseTables.menuIndexes) {
+        await db.execute(idx);
+      }
+      // Add Standard size for products without sizes
+      await db.execute('''
+        INSERT INTO product_sizes (product_id, name, extra_price)
+        SELECT p.id, 'Standard', 0 FROM products p
+        WHERE NOT EXISTS (SELECT 1 FROM product_sizes ps WHERE ps.product_id = p.id)
+      ''');
     }
   }
 

@@ -70,14 +70,32 @@ class CartRepository {
       final item = CartItemModel.fromMap(row);
       final av = row['availability_status'] as String?;
       final catStatus = row['category_status'] as String?;
-      final isAvailable = av == 'in_stock' && catStatus == 'visible';
+      bool isAvailable = av == 'in_stock' && catStatus == 'visible';
 
-      // Load toppings for this item
+      // Check size still exists for this product
+      if (isAvailable) {
+        final sizeExists = Sqflite.firstIntValue(await db.rawQuery(
+          'SELECT COUNT(*) FROM product_sizes WHERE product_id = ? AND name = ?',
+          [item.productId, item.sizeName]));
+        if (sizeExists == 0) isAvailable = false;
+      }
+
+      // Load toppings + validate each
       final toppingRows = await db.query('cart_item_toppings',
           where: 'cart_item_id = ?', whereArgs: [item.id]);
       final toppings = toppingRows
           .map((t) => CartItemToppingModel.fromMap(t))
           .toList();
+
+      if (isAvailable) {
+        for (final t in toppings) {
+          final valid = Sqflite.firstIntValue(await db.rawQuery(
+            'SELECT COUNT(*) FROM toppings t2 JOIN product_toppings pt ON t2.id = pt.topping_id '
+            'WHERE pt.product_id = ? AND t2.id = ? AND t2.is_available = 1',
+            [item.productId, t.toppingId]));
+          if (valid == 0) { isAvailable = false; break; }
+        }
+      }
 
       result.add(CartItemDetailModel(
         cartItem: item,

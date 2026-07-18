@@ -1,142 +1,115 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../data/models/category_model.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/staff_menu_provider.dart';
 
-class StaffCategoriesScreen extends StatelessWidget {
+class StaffCategoriesScreen extends StatefulWidget {
   const StaffCategoriesScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final categories = [
-      {'name': 'Espresso', 'count': 12, 'icon': Icons.coffee, 'color': Colors.brown},
-      {'name': 'Latte', 'count': 8, 'icon': Icons.local_drink, 'color': Colors.lightBlue},
-      {'name': 'Cappuccino', 'count': 6, 'icon': Icons.coffee_maker, 'color': Colors.brown.shade300},
-      {'name': 'Cold Brew', 'count': 5, 'icon': Icons.ac_unit, 'color': Colors.blue},
-      {'name': 'Frappe', 'count': 4, 'icon': Icons.icecream, 'color': Colors.pink},
-      {'name': 'Food', 'count': 10, 'icon': Icons.fastfood, 'color': Colors.orange},
-    ];
+  State<StaffCategoriesScreen> createState() => _StaffCategoriesScreenState();
+}
 
+class _StaffCategoriesScreenState extends State<StaffCategoriesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final eid = context.read<AuthProvider>().currentEmployee?.id;
+    if (eid != null) context.read<StaffMenuProvider>().initForEmployee(eid);
+  }
+
+  void _showDialog({CategoryModel? existing}) {
+    final ctrl = TextEditingController(text: existing?.name ?? '');
+    final formKey = GlobalKey<FormState>();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(existing != null ? 'Edit Category' : 'Add Category', style: AppTextStyles.sectionTitle),
+        content: Form(key: formKey, child: TextFormField(
+          controller: ctrl, autofocus: true,
+          decoration: const InputDecoration(labelText: 'Category Name'),
+          validator: (v) => v?.trim().isEmpty == true ? 'Required' : null,
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              final p = context.read<StaffMenuProvider>();
+              bool ok;
+              if (existing != null) {
+                ok = await p.updateCategory(existing.copyWith(name: ctrl.text.trim()));
+              } else {
+                ok = await p.createCategory(ctrl.text.trim());
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted && !ok) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(p.error ?? 'Failed.'), behavior: SnackBarBehavior.floating));
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _statusAction(CategoryModel cat, String newStatus) async {
+    final p = context.read<StaffMenuProvider>();
+    final ok = await p.changeCategoryStatus(cat.id!, newStatus);
+    if (mounted && !ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(p.error ?? 'Failed.'), behavior: SnackBarBehavior.floating));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<StaffMenuProvider>();
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: AppColors.text, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Categories',
-              style: TextStyle(
-                color: AppColors.text,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              'Manage menu categories',
-              style: TextStyle(
-                color: AppColors.textMuted.withOpacity(0.8),
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 20),
-            padding: const EdgeInsets.all(8),
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.add, color: AppColors.white),
-          ),
-        ],
+        title: Text('Categories', style: AppTextStyles.sectionTitle),
+        actions: [IconButton(icon: const Icon(Icons.add), onPressed: () => _showDialog())],
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(20),
-        itemCount: categories.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 16),
-        itemBuilder: (context, index) {
-          final cat = categories[index];
-          return _buildCategoryCard(
-            cat['name'] as String,
-            cat['count'] as int,
-            cat['icon'] as IconData,
-            cat['color'] as Color,
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildCategoryCard(String name, int count, IconData icon, Color iconColor) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: iconColor),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.text,
-                  ),
+      body: p.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : p.categories.isEmpty
+              ? Center(child: Text('No categories.', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: p.categories.length,
+                  itemBuilder: (_, i) {
+                    final cat = p.categories[i];
+                    final isVisible = cat.status == 'visible';
+                    return Card(
+                      color: AppColors.card,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      child: ListTile(
+                        title: Text(cat.name, style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600)),
+                        subtitle: Text(cat.status, style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (v) {
+                            if (v == 'edit') _showDialog(existing: cat);
+                            else _statusAction(cat, v == 'hide' ? 'hidden' : 'visible');
+                          },
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                            PopupMenuItem(value: isVisible ? 'hide' : 'show',
+                                child: Text(isVisible ? 'Hide' : 'Show')),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
-                Text(
-                  '$count products',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _buildActionButton(Icons.edit_outlined, AppColors.textMuted),
-          const SizedBox(width: 8),
-          _buildActionButton(Icons.delete_outline, AppColors.destructive),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionButton(IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        shape: BoxShape.circle,
-      ),
-      child: Icon(icon, size: 18, color: color),
     );
   }
 }

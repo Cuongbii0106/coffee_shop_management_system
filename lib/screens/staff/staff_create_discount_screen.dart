@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/staff_promotion_provider.dart';
 
 class StaffCreateDiscountScreen extends StatefulWidget {
   const StaffCreateDiscountScreen({super.key});
@@ -9,276 +13,138 @@ class StaffCreateDiscountScreen extends StatefulWidget {
 }
 
 class _StaffCreateDiscountScreenState extends State<StaffCreateDiscountScreen> {
-  String _discountType = '% Percentage';
+  final _formKey = GlobalKey<FormState>();
+  final _codeCtrl = TextEditingController();
+  final _titleCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  final _valueCtrl = TextEditingController();
+  final _minOrderCtrl = TextEditingController();
+  final _maxDiscountCtrl = TextEditingController();
+  final _usageLimitCtrl = TextEditingController();
+  String _type = 'percentage';
+  DateTime _start = DateTime.now().toUtc();
+  DateTime _end = DateTime.now().toUtc().add(const Duration(days: 30));
+  bool _active = true;
+  int? _editId;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final eid = context.read<AuthProvider>().currentEmployee?.id;
+      final args = ModalRoute.of(context)?.settings.arguments;
+      final editId = args is int ? args : null;
+      if (editId != null) {
+        _editId = editId;
+        final p = context.read<StaffPromotionProvider>();
+        p.initForEmployee(eid!).then((_) {
+          final promo = p.promotions.firstWhere((x) => x.id == editId, orElse: () => throw '');
+          _codeCtrl.text = promo.code;
+          _titleCtrl.text = promo.title;
+          _descCtrl.text = promo.description ?? '';
+          _valueCtrl.text = promo.discountValue.toString();
+          _minOrderCtrl.text = promo.minOrderValue.toString();
+          _maxDiscountCtrl.text = (promo.maxDiscount ?? '').toString();
+          _usageLimitCtrl.text = (promo.usageLimit ?? '').toString();
+          _type = promo.discountType;
+          _start = DateTime.parse(promo.startAt);
+          _end = DateTime.parse(promo.endAt);
+          _active = promo.isActive;
+          setState(() => _loaded = true);
+        });
+      } else {
+        context.read<StaffPromotionProvider>().initForEmployee(eid ?? 0);
+        setState(() => _loaded = true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _codeCtrl.dispose(); _titleCtrl.dispose(); _descCtrl.dispose(); _valueCtrl.dispose();
+    _minOrderCtrl.dispose(); _maxDiscountCtrl.dispose(); _usageLimitCtrl.dispose(); super.dispose();
+  }
+
+  Future<void> _pickDate(bool isStart) async {
+    final d = await showDatePicker(context: context, initialDate: isStart ? _start : _end,
+        firstDate: DateTime(2024), lastDate: DateTime(2030));
+    if (d != null) {
+      final t = isStart ? TimeOfDay.fromDateTime(_start) : TimeOfDay.fromDateTime(_end);
+      final newDt = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+      setState(() { if (isStart) _start = newDt; else _end = newDt; });
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final p = context.read<StaffPromotionProvider>();
+    final val = int.tryParse(_valueCtrl.text.trim()) ?? 0;
+    final min = int.tryParse(_minOrderCtrl.text.trim()) ?? 0;
+    final max = _maxDiscountCtrl.text.trim().isEmpty ? null : int.tryParse(_maxDiscountCtrl.text.trim());
+    final limit = _usageLimitCtrl.text.trim().isEmpty ? null : int.tryParse(_usageLimitCtrl.text.trim());
+    bool ok;
+    if (_editId != null) {
+      ok = await p.update(id: _editId!, code: _codeCtrl.text, title: _titleCtrl.text, desc: _descCtrl.text,
+          type: _type, value: val, minOrder: min, maxDiscount: max, start: _start, end: _end, limit: limit, active: _active);
+    } else {
+      final id = await p.create(code: _codeCtrl.text, title: _titleCtrl.text, desc: _descCtrl.text,
+          type: _type, value: val, minOrder: min, maxDiscount: max, start: _start, end: _end, limit: limit, active: _active);
+      ok = id != null;
+    }
+    if (mounted) {
+      if (ok) { Navigator.pop(context, true); }
+      else { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(p.error ?? 'Failed.'), behavior: SnackBarBehavior.floating)); }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (!_loaded) return Scaffold(backgroundColor: AppColors.background, appBar: AppBar(title: const Text('...')), body: const Center(child: CircularProgressIndicator()));
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: AppColors.text, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Create Discount Code',
-          style: TextStyle(
-            color: AppColors.text,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      appBar: AppBar(title: Text(_editId != null ? 'Edit Discount' : 'Create Discount', style: AppTextStyles.sectionTitle)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildCodeDetailsBlock(),
-            const SizedBox(height: 24),
-            _buildValidityPeriodBlock(),
-            const SizedBox(height: 100), // spacing for bottom bar
-          ],
-        ),
-      ),
-      bottomSheet: Container(
-        color: AppColors.background,
-        padding: const EdgeInsets.all(20),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'DISCOUNT CODE',
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'SAVE20',
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.white,
-                  foregroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
-                ),
-                child: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCodeDetailsBlock() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'CODE DETAILS',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _buildGenerateCodeInput(),
-          const SizedBox(height: 24),
-          const Text(
-            'Discount Type',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: AppColors.text,
-            ),
-          ),
+        child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _f('Code', _codeCtrl, validator: (v) => v?.trim().isEmpty == true ? 'Required' : null),
+          const SizedBox(height: 12), _f('Title', _titleCtrl, validator: (v) => v?.trim().isEmpty == true ? 'Required' : null),
+          const SizedBox(height: 12), _f('Description (optional)', _descCtrl, maxLines: 2),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _buildTypeButton('% Percentage')),
-              const SizedBox(width: 12),
-              Expanded(child: _buildTypeButton('\$ Fixed Amount')),
-            ],
-          ),
+          DropdownButtonFormField<String>(value: _type, decoration: const InputDecoration(labelText: 'Type', border: OutlineInputBorder()),
+              items: const [DropdownMenuItem(value: 'percentage', child: Text('Percentage')), DropdownMenuItem(value: 'fixed', child: Text('Fixed'))],
+              onChanged: (v) => setState(() => _type = v ?? 'percentage')),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _f('Value', _valueCtrl, keyboardType: TextInputType.number, validator: (v) { final n = int.tryParse(v ?? ''); return (n == null || n <= 0) ? 'Must be > 0' : null; })),
+            const SizedBox(width: 12),
+            Expanded(child: _f('Min Order (VND)', _minOrderCtrl, keyboardType: TextInputType.number)),
+          ]),
+          if (_type == 'percentage') ...[
+            const SizedBox(height: 12),
+            _f('Max Discount (VND, optional)', _maxDiscountCtrl, keyboardType: TextInputType.number),
+          ],
+          const SizedBox(height: 12), _f('Usage Limit (optional)', _usageLimitCtrl, keyboardType: TextInputType.number),
+          const SizedBox(height: 12),
+          ListTile(title: const Text('Start'), subtitle: Text(_start.toString().substring(0, 16)), onTap: () => _pickDate(true)),
+          ListTile(title: const Text('End'), subtitle: Text(_end.toString().substring(0, 16)), onTap: () => _pickDate(false)),
+          SwitchListTile(title: const Text('Active'), value: _active, onChanged: (v) => setState(() => _active = v)),
           const SizedBox(height: 24),
-          _buildTextInput('% Discount % (e.g. 20)'),
-          const SizedBox(height: 16),
-          _buildTextInput('Min Order Amount (e.g. 10.00)', icon: Icons.credit_card_outlined),
-          const SizedBox(height: 16),
-          _buildTextInput('Usage Limit (e.g. 100)', icon: Icons.people_outline),
-          const SizedBox(height: 16),
-          _buildTextInput('Max per User (e.g. 1)', icon: Icons.person_outline),
-        ],
+          SizedBox(width: double.infinity, height: 52,
+            child: ElevatedButton(
+              onPressed: context.watch<StaffPromotionProvider>().isSaving ? null : _save,
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6)),
+              child: context.watch<StaffPromotionProvider>().isSaving
+                  ? const CircularProgressIndicator(strokeWidth: 2, color: AppColors.white)
+                  : Text(_editId != null ? 'Update' : 'Create', style: AppTextStyles.button.copyWith(color: AppColors.white)),
+            )),
+        ])),
       ),
     );
   }
 
-  Widget _buildGenerateCodeInput() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.background, // Light yellowish beige tone typically used for inputs in this theme
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.sell_outlined, color: AppColors.primary, size: 20),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'e.g. SAVE20',
-                hintStyle: TextStyle(color: AppColors.textMuted),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Text(
-              'Generate',
-              style: TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTypeButton(String title) {
-    bool isSelected = _discountType == title;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _discountType = title;
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: isSelected ? AppColors.primary : AppColors.muted),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          title,
-          style: TextStyle(
-            color: isSelected ? AppColors.white : AppColors.textMuted,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextInput(String hint, {IconData? icon}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: TextField(
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 15),
-          prefixIcon: icon != null ? Icon(icon, color: AppColors.textMuted, size: 20) : null,
-          prefixIconConstraints: icon != null 
-              ? const BoxConstraints(minWidth: 40, minHeight: 40)
-              : const BoxConstraints(minWidth: 0, minHeight: 0),
-          border: InputBorder.none,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildValidityPeriodBlock() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'VALIDITY PERIOD',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _buildTextInput('Valid From (Dec 15, 2024)', icon: Icons.calendar_today_outlined),
-          const SizedBox(height: 16),
-          _buildTextInput('Valid Until (Dec 31, 2024)', icon: Icons.calendar_today_outlined),
-        ],
-      ),
-    );
+  Widget _f(String label, TextEditingController ctrl, {int maxLines = 1, TextInputType? keyboardType, String? Function(String?)? validator}) {
+    return TextFormField(controller: ctrl, maxLines: maxLines, keyboardType: keyboardType, validator: validator,
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()));
   }
 }

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/staff_menu_provider.dart';
 
 class StaffAddProductScreen extends StatefulWidget {
   const StaffAddProductScreen({super.key});
@@ -9,280 +13,130 @@ class StaffAddProductScreen extends StatefulWidget {
 }
 
 class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
-  String _selectedCategory = 'Latte';
-  final List<String> _selectedSizes = ['S', 'M', 'L'];
-  bool _isAvailable = true;
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  final _imgCtrl = TextEditingController();
+  final _priceCtrl = TextEditingController();
+  final _promoCtrl = TextEditingController();
+  int? _selectedCatId;
+  bool _featured = false, _bestseller = false;
+  List<Map<String, String>> _sizes = [{'name': 'M', 'price': '0'}];
+  List<int> _selectedToppingIds = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final eid = context.read<AuthProvider>().currentEmployee?.id;
+    if (eid != null) context.read<StaffMenuProvider>().initForEmployee(eid);
+    final cats = context.read<StaffMenuProvider>().categories;
+    if (cats.isNotEmpty) _selectedCatId = cats.first.id;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose(); _descCtrl.dispose(); _imgCtrl.dispose();
+    _priceCtrl.dispose(); _promoCtrl.dispose(); super.dispose();
+  }
+
+  void _addSize() => setState(() => _sizes.add({'name': '', 'price': '0'}));
+  void _removeSize(int i) => setState(() { if (_sizes.length > 1) _sizes.removeAt(i); });
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final base = int.tryParse(_priceCtrl.text.trim()) ?? 0;
+    final promo = _promoCtrl.text.trim().isEmpty ? null : int.tryParse(_promoCtrl.text.trim());
+    final sizes = _sizes.where((s) => s['name']!.trim().isNotEmpty).toList();
+    if (sizes.isEmpty) { _showError('At least one size is required.'); return; }
+
+    final p = context.read<StaffMenuProvider>();
+    final id = await p.createProduct(
+      name: _nameCtrl.text.trim(), desc: _descCtrl.text.trim(), img: _imgCtrl.text.trim(),
+      catId: _selectedCatId!, base: base, promo: promo, best: _bestseller, feat: _featured,
+      sizes: sizes, toppings: _selectedToppingIds,
+    );
+    if (mounted) {
+      if (id != null) { Navigator.pop(context, true); }
+      else { _showError(p.error ?? 'Failed to create product.'); }
+    }
+  }
+
+  void _showError(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating));
+  }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.watch<StaffMenuProvider>();
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: AppColors.text, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Add Product',
-          style: TextStyle(
-            color: AppColors.text,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      appBar: AppBar(title: Text('Add Product', style: AppTextStyles.sectionTitle)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildImagePicker(),
-            const SizedBox(height: 24),
-            _buildInputField('Product Name', Icons.coffee_outlined),
-            const SizedBox(height: 24),
-            _buildCategories(),
-            const SizedBox(height: 24),
-            _buildInputField('Price (e.g. 5.20)', Icons.credit_card_outlined, keyboardType: const TextInputType.numberWithOptions(decimal: true)),
-            const SizedBox(height: 24),
-            _buildInputField('Product description...', Icons.description_outlined, maxLines: 4),
-            const SizedBox(height: 24),
-            _buildSizes(),
-            const SizedBox(height: 24),
-            _buildAvailabilityToggle(),
-            const SizedBox(height: 40),
-          ],
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: ElevatedButton(
-            onPressed: () {
-              // Save product
-              Navigator.pop(context);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-            child: const Text(
-              'Save Product',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildImagePicker() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.muted,
-          width: 2,
-          style: BorderStyle.none, // We simulate dashed border with a CustomPaint if needed, but for simplicity we use solid or light border
-        ),
-      ),
-      // Actually Flutter lacks built-in dashed border. Using plain container for now.
-      child: Column(
-        children: [
-          const Icon(Icons.camera_alt_outlined, size: 40, color: AppColors.textMuted),
+        child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _field('Product Name', _nameCtrl, validator: (v) => v?.trim().isEmpty == true ? 'Required' : null),
           const SizedBox(height: 12),
-          const Text(
-            'Upload Product Image',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: AppColors.text,
-            ),
+          _field('Description (optional)', _descCtrl, maxLines: 3),
+          const SizedBox(height: 12),
+          _field('Image URL (optional)', _imgCtrl),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            value: _selectedCatId,
+            decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
+            items: p.categories.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+            onChanged: (v) => _selectedCatId = v,
           ),
-          const SizedBox(height: 4),
-          const Text(
-            'Tap to browse · JPG, PNG, max 5MB',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.textMuted,
-            ),
-          ),
-        ],
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _field('Base Price (VND)', _priceCtrl, keyboardType: TextInputType.number, validator: (v) {
+              final n = int.tryParse(v?.trim() ?? ''); return (n == null || n <= 0) ? 'Invalid' : null;
+            })),
+            const SizedBox(width: 12),
+            Expanded(child: _field('Promo Price (optional)', _promoCtrl, keyboardType: TextInputType.number)),
+          ]),
+          const SizedBox(height: 16),
+          SwitchListTile(title: const Text('Featured'), value: _featured, onChanged: (v) => setState(() => _featured = v)),
+          SwitchListTile(title: const Text('Best Seller'), value: _bestseller, onChanged: (v) => setState(() => _bestseller = v)),
+          const SizedBox(height: 12),
+          Text('Sizes', style: AppTextStyles.labelLarge),
+          ..._sizes.asMap().entries.map((e) => Row(children: [
+            SizedBox(width: 80, child: TextField(controller: TextEditingController(text: e.value['name']),
+                onChanged: (v) => _sizes[e.key] = {'name': v, 'price': e.value['price']!},
+                decoration: const InputDecoration(labelText: 'Name'))),
+            const SizedBox(width: 8),
+            SizedBox(width: 100, child: TextField(controller: TextEditingController(text: e.value['price']),
+                keyboardType: TextInputType.number,
+                onChanged: (v) => _sizes[e.key] = {'name': e.value['name']!, 'price': v},
+                decoration: const InputDecoration(labelText: 'Extra Price'))),
+            if (_sizes.length > 1) IconButton(icon: const Icon(Icons.remove), onPressed: () => _removeSize(e.key)),
+          ])),
+          TextButton.icon(onPressed: _addSize, icon: const Icon(Icons.add), label: const Text('Add Size')),
+          const SizedBox(height: 12),
+          Text('Toppings', style: AppTextStyles.labelLarge),
+          if (p.allToppings.isNotEmpty)
+            Wrap(spacing: 8, children: p.allToppings.map((t) => FilterChip(
+              label: Text(t.name),
+              selected: _selectedToppingIds.contains(t.id),
+              onSelected: (sel) => setState(() {
+                if (sel) { _selectedToppingIds.add(t.id!); }
+                else { _selectedToppingIds.remove(t.id); }
+              }),
+            )).toList()),
+          const SizedBox(height: 24),
+          SizedBox(width: double.infinity, height: 52,
+            child: ElevatedButton(
+              onPressed: p.isSaving ? null : _save,
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary,
+                  disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6)),
+              child: p.isSaving ? const CircularProgressIndicator(strokeWidth: 2, color: AppColors.white) : const Text('Save Product'),
+            )),
+        ])),
       ),
     );
   }
 
-  Widget _buildInputField(String hint, IconData icon, {int maxLines = 1, TextInputType? keyboardType}) {
-    return TextField(
-      maxLines: maxLines,
-      keyboardType: keyboardType,
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: AppColors.textMuted),
-        prefixIcon: Padding(
-          padding: EdgeInsets.only(bottom: maxLines > 1 ? 70 : 0),
-          child: Icon(icon, color: AppColors.textMuted),
-        ),
-        filled: true,
-        fillColor: AppColors.transparent,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        contentPadding: const EdgeInsets.symmetric(vertical: 0),
-      ),
-    );
-  }
-
-  Widget _buildCategories() {
-    final categories = ['Espresso', 'Latte', 'Cappuccino', 'Cold Brew', 'Frappe', 'Food'];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Category',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: AppColors.text,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: categories.map((cat) {
-            final isSelected = _selectedCategory == cat;
-            return GestureDetector(
-              onTap: () {
-                setState(() {
-                  _selectedCategory = cat;
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : AppColors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.muted,
-                  ),
-                ),
-                child: Text(
-                  cat,
-                  style: TextStyle(
-                    color: isSelected ? AppColors.white : AppColors.textMuted,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSizes() {
-    final sizes = ['S', 'M', 'L'];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Available Sizes',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: AppColors.text,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: sizes.map((size) {
-            final isSelected = _selectedSizes.contains(size);
-            return Expanded(
-              child: GestureDetector(
-                onTap: () {
-                  setState(() {
-                    if (isSelected) {
-                      _selectedSizes.remove(size);
-                    } else {
-                      _selectedSizes.add(size);
-                    }
-                  });
-                },
-                child: Container(
-                  margin: const EdgeInsets.only(right: 12),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppColors.primary : AppColors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isSelected ? AppColors.primary : AppColors.muted,
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    size,
-                    style: TextStyle(
-                      color: isSelected ? AppColors.white : AppColors.textMuted,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAvailabilityToggle() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          const Text(
-            'Available for Order',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: AppColors.text,
-            ),
-          ),
-          Switch(
-            value: _isAvailable,
-            onChanged: (val) {
-              setState(() {
-                _isAvailable = val;
-              });
-            },
-            activeColor: AppColors.white,
-            activeTrackColor: AppColors.primary,
-          ),
-        ],
-      ),
-    );
+  Widget _field(String label, TextEditingController ctrl, {int maxLines = 1, TextInputType? keyboardType, String? Function(String?)? validator}) {
+    return TextFormField(controller: ctrl, maxLines: maxLines, keyboardType: keyboardType, validator: validator,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()));
   }
 }

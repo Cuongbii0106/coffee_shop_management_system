@@ -7,6 +7,7 @@ import '../../data/models/product_model.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/notification_provider.dart';
 
 class CustomerHomeScreen extends StatefulWidget {
   const CustomerHomeScreen({super.key});
@@ -30,6 +31,17 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   void initState() {
     super.initState();
     _loadHomeData();
+    _initNotifications();
+  }
+
+  void _initNotifications() {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    if (auth.isLoggedIn && auth.isCustomer) {
+      final np = context.read<NotificationProvider>();
+      if (np.unreadCount == 0) {
+        np.refreshUnreadCount();
+      }
+    }
   }
 
   Future<void> _loadHomeData() async {
@@ -233,40 +245,49 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         ),
         Row(
           children: [
-            Stack(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.1),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.notifications_outlined,
-                      color: AppColors.primary, size: 24),
-                ),
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    width: 12,
-                    height: 12,
+            GestureDetector(
+              onTap: () => Navigator.pushNamed(context, '/notifications'),
+              child: Stack(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
-                      color: AppColors.destructive,
+                      color: AppColors.card,
                       shape: BoxShape.circle,
-                      border:
-                          Border.all(color: AppColors.card, width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
+                    child: const Icon(Icons.notifications_outlined,
+                        color: AppColors.primary, size: 24),
                   ),
-                ),
-              ],
+                  Builder(builder: (_) {
+                    final unread = context.watch<NotificationProvider>().unreadCount;
+                    if (unread > 0)
+                      return Positioned(
+                        right: 6,
+                        top: 6,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: AppColors.destructive,
+                            shape: BoxShape.circle,
+                          ),
+                          constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                          child: Text('$unread',
+                              style: const TextStyle(color: AppColors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                              textAlign: TextAlign.center),
+                        ),
+                      );
+                    return const SizedBox.shrink();
+                  }),
+                ],
+              ),
             ),
             const SizedBox(width: 12),
             Container(

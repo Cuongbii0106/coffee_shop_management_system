@@ -6,6 +6,11 @@ import '../../core/theme/app_text_styles.dart';
 import '../../data/models/customer_model.dart';
 import '../../data/repositories/customer_repository.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/checkout_provider.dart';
+import '../../providers/order_provider.dart';
+import '../../providers/review_provider.dart';
+import '../../providers/notification_provider.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -388,6 +393,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: ElevatedButton(
                         onPressed: () async {
                           Navigator.pop(ctx);
+                          context.read<CartProvider>().resetForLogout();
+                          context.read<CheckoutProvider>().reset();
+                          context.read<OrderProvider>().resetForLogout();
+                          context.read<ReviewProvider>().reset();
+                          context.read<NotificationProvider>().reset();
                           await context.read<AuthProvider>().logout();
                           if (mounted) {
                             Navigator.pushNamedAndRemoveUntil(

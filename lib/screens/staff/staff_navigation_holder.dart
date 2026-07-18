@@ -3,6 +3,7 @@ import '../../core/theme/app_colors.dart';
 import 'staff_dashboard_screen.dart';
 import 'staff_orders_screen.dart';
 import 'staff_menu_screen.dart';
+import 'staff_profile_screen.dart';
 import 'staff_reports_screen.dart';
 
 class StaffNavigationHolder extends StatefulWidget {
@@ -20,7 +21,7 @@ class _StaffNavigationHolderState extends State<StaffNavigationHolder> {
     const StaffOrdersScreen(),
     const StaffMenuScreen(),
     const StaffReportsScreen(),
-    const Center(child: Text('Profile Screen - Coming Soon')),
+    const StaffProfileScreen(),
   ];
 
   @override

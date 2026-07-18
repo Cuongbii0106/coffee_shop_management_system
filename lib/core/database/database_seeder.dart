@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Seeds sample data only when the corresponding table is empty.
@@ -14,6 +17,14 @@ class DatabaseSeeder {
     await _seedProductToppings(db);
     await _seedPromotions(db);
     await _seedDemoCustomer(db);
+    await seedRolesAndEmployees(db);
+  }
+
+  /// Seed roles and demo staff/admin accounts.
+  /// Safe to call from both onCreate and onUpgrade (checks for existing data).
+  static Future<void> seedRolesAndEmployees(Database db) async {
+    await _seedRoles(db);
+    await _seedEmployees(db);
   }
 
   // ── Categories ─────────────────────────────────────────────────────────
@@ -197,12 +208,81 @@ class DatabaseSeeder {
 
   static Future<void> _seedDemoCustomer(Database db) async {
     // No demo customer is pre-seeded.
-    // Customers are created through the Register screen with proper salt + hash.
-    //
-    // To create a test account: open the app → Register →
-    //   Full Name: Test Customer
-    //   Email: test@brewmate.com
-    //   Phone: 0912345678
-    //   Password: customer1 (8+ characters)
+    // Customers are created through the Register screen.
   }
+
+  // ── Roles ─────────────────────────────────────────────────────────────
+
+  static Future<void> _seedRoles(Database db) async {
+    final count = Sqflite.firstIntValue(
+        await db.rawQuery('SELECT COUNT(*) FROM roles'));
+    if (count != null && count > 0) return;
+
+    const now = '2026-07-01T00:00:00.000Z';
+    await db.insert('roles', {'name': 'staff', 'description': 'Staff member', 'created_at': now, 'updated_at': now});
+    await db.insert('roles', {'name': 'manager', 'description': 'Store manager', 'created_at': now, 'updated_at': now});
+    await db.insert('roles', {'name': 'admin', 'description': 'System administrator', 'created_at': now, 'updated_at': now});
+  }
+
+  // ── Demo Employees ────────────────────────────────────────────────────
+
+  static Future<void> _seedEmployees(Database db) async {
+    final count = Sqflite.firstIntValue(
+        await db.rawQuery('SELECT COUNT(*) FROM employees'));
+    if (count != null && count > 0) return;
+
+    // PasswordHasher not available in static context; import and use.
+    final salt1 = _generateSalt();
+    final salt2 = _generateSalt();
+    final hash1 = _sha256('$salt1:staff123');
+    final hash2 = _sha256('$salt2:admin123');
+
+    const now = '2026-07-01T00:00:00.000Z';
+
+    // Staff demo
+    await db.insert('employees', {
+      'role_id': 1, // staff
+      'employee_code': 'STF001',
+      'full_name': 'BrewMate Staff',
+      'email': 'staff@brewmate.com',
+      'phone': '0900000001',
+      'password_hash': hash1,
+      'password_salt': salt1,
+      'status': 'active',
+      'failed_login_attempts': 0,
+      'created_at': now,
+      'updated_at': now,
+    });
+
+    // Admin demo
+    await db.insert('employees', {
+      'role_id': 3, // admin
+      'employee_code': 'ADM001',
+      'full_name': 'BrewMate Admin',
+      'email': 'admin@brewmate.com',
+      'phone': '0900000002',
+      'password_hash': hash2,
+      'password_salt': salt2,
+      'status': 'active',
+      'failed_login_attempts': 0,
+      'created_at': now,
+      'updated_at': now,
+    });
+  }
+
+  static String _generateSalt() {
+    final r = _RandomSecure();
+    final bytes = List<int>.generate(32, (_) => r.nextInt(256));
+    return base64Url.encode(bytes);
+  }
+
+  static String _sha256(String input) {
+    final bytes = utf8.encode(input);
+    return sha256.convert(bytes).toString();
+  }
+}
+
+class _RandomSecure {
+  final _random = Random.secure();
+  int nextInt(int max) => _random.nextInt(max);
 }

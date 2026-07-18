@@ -309,6 +309,115 @@ class DatabaseTables {
     )
   ''';
 
+  // ── 19. roles ───────────────────────────────────────────────────────────
+
+  static const String createRoles = '''
+    CREATE TABLE roles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      description TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''';
+
+  // ── 20. employees ──────────────────────────────────────────────────────
+
+  static const String createEmployees = '''
+    CREATE TABLE employees (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      role_id INTEGER NOT NULL,
+      employee_code TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      phone TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      password_salt TEXT NOT NULL,
+      avatar_path TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      failed_login_attempts INTEGER NOT NULL DEFAULT 0,
+      locked_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (role_id) REFERENCES roles(id)
+    )
+  ''';
+
+  // ── 21. notifications ──────────────────────────────────────────────────
+
+  static const String createNotifications = '''
+    CREATE TABLE notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL,
+      order_id INTEGER,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      type TEXT NOT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0 CHECK(is_read IN (0,1)),
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+      FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
+    )
+  ''';
+
+  // ── 22. order_status_history ────────────────────────────────────────────
+
+  static const String createOrderStatusHistory = '''
+    CREATE TABLE order_status_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL,
+      from_status TEXT,
+      to_status TEXT NOT NULL,
+      employee_id INTEGER,
+      note TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+      FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE SET NULL
+    )
+  ''';
+
+  // ── Migration helpers ──────────────────────────────────────────────────
+
+  static const String alterOrdersAddProcessedBy = '''
+    ALTER TABLE orders ADD COLUMN processed_by_employee_id INTEGER REFERENCES employees(id) ON DELETE SET NULL
+  ''';
+
+  static const String alterOrdersAddUpdatedAt = '''
+    ALTER TABLE orders ADD COLUMN updated_at TEXT
+  ''';
+
+  // ── 23. audit_logs ──────────────────────────────────────────────────────
+
+  static const String createAuditLogs = '''
+    CREATE TABLE audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id INTEGER,
+      action TEXT NOT NULL,
+      entity_type TEXT NOT NULL,
+      entity_id INTEGER,
+      details TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE SET NULL
+    )
+  ''';
+
+  // ── Indexes for product/category ───────────────────────────────────────
+
+  static const List<String> menuIndexes = [
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_name_nocase ON categories(name COLLATE NOCASE)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_product_sizes_product_name ON product_sizes(product_id, name COLLATE NOCASE)',
+    'CREATE INDEX IF NOT EXISTS idx_products_category_name ON products(category_id, name)',
+    'CREATE INDEX IF NOT EXISTS idx_products_category_avail ON products(category_id, availability_status)',
+    'CREATE INDEX IF NOT EXISTS idx_products_featured_avail ON products(is_featured, availability_status)',
+    'CREATE INDEX IF NOT EXISTS idx_products_bestseller_avail ON products(is_best_seller, availability_status)',
+    'CREATE INDEX IF NOT EXISTS idx_product_toppings_product ON product_toppings(product_id)',
+    'CREATE INDEX IF NOT EXISTS idx_product_toppings_topping ON product_toppings(topping_id)',
+    'CREATE INDEX IF NOT EXISTS idx_categories_status ON categories(status)',
+    'CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_audit_logs_employee ON audit_logs(employee_id, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity_type, entity_id)',
+  ];
+
   // ── All tables in creation order ───────────────────────────────────────
 
   static const List<String> allTables = [
@@ -330,5 +439,10 @@ class DatabaseTables {
     createPayments,
     createFeedbacks,
     createRecentSearches,
+    createRoles,
+    createEmployees,
+    createNotifications,
+    createOrderStatusHistory,
+    createAuditLogs,
   ];
 }
