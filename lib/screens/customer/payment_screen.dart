@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/session/session_manager.dart';
@@ -24,6 +26,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   String? _error;
   int? _orderId;
   int? _customerId;
+  bool _initialized = false; // double-tap / re-init guard
 
   // Local demo bank info — single source
   static const _bankName = 'BrewMate Coffee';
@@ -33,14 +36,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initPayment());
+  }
+
+  Future<void> _initPayment() async {
+    if (_initialized) {
+      debugPrint('[PAYMENT_INIT] Already initialized, skipping');
+      return;
+    }
+    _initialized = true;
+
+    try {
+      debugPrint('[PAYMENT_SCREEN_OPENED]');
+
+      // ── Verify customer ──────────────────────────────────────────
       final cid = await SessionManager.getCustomerId();
+      debugPrint('[PAYMENT_CUSTOMER_ID] id=$cid');
       if (cid == null) {
         if (mounted) Navigator.pushReplacementNamed(context, '/login');
         return;
       }
+      _customerId = cid;
+
+      if (!mounted) return;
+
+      // ── Parse orderId from route arguments ──────────────────────
       final args = ModalRoute.of(context)?.settings.arguments;
       final oid = args is int ? args : null;
+      debugPrint('[PAYMENT_ORDER_ID] orderId=$oid');
       if (oid == null) {
         if (mounted) {
           setState(() {
@@ -50,15 +73,41 @@ class _PaymentScreenState extends State<PaymentScreen> {
         }
         return;
       }
-      _customerId = cid;
       _orderId = oid;
+
+      // ── Load order ──────────────────────────────────────────────
       await _loadOrder();
-    });
+    } catch (error, stackTrace) {
+      debugPrint('[PAYMENT_ERROR] $error');
+      debugPrint('[PAYMENT_STACK] $stackTrace');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _error = error.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
   }
 
   Future<void> _loadOrder() async {
+    debugPrint('[PAYMENT_LOAD_START]');
+    _isLoading = true;
+    if (mounted) setState(() {});
+
     try {
-      final order = await _orderRepo.getById(_orderId!, _customerId!);
+      debugPrint(
+        '[PAYMENT_ORDER_LOAD_START] orderId=$_orderId customerId=$_customerId',
+      );
+      final order = await _orderRepo
+          .getById(_orderId!, _customerId!)
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => throw TimeoutException(
+              '[PAYMENT_LOAD_TIMEOUT] Loading order timed out',
+            ),
+          );
+      debugPrint('[PAYMENT_ORDER_LOAD_DONE] found=${order != null}');
+
       if (!mounted) return;
       if (order == null) {
         setState(() {
@@ -70,8 +119,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
       setState(() {
         _order = order;
         _isLoading = false;
+        _error = null;
       });
-    } catch (e) {
+      debugPrint('[PAYMENT_LOAD_DONE] paymentStatus=${order.paymentStatus}');
+    } catch (error, stackTrace) {
+      debugPrint('[PAYMENT_ERROR] $error');
+      debugPrint('[PAYMENT_STACK] $stackTrace');
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -79,6 +132,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
         });
       }
     }
+  }
+
+  void _onRetry() {
+    debugPrint('[PAYMENT_RETRY]');
+    _initialized = false;
+    _initPayment();
   }
 
   void _onBack() {
@@ -90,28 +149,60 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _onConfirm() async {
-    setState(() {
-      _isConfirming = true;
-      _error = null;
-    });
-    try {
-      final success = await _paymentService.confirmLocalPayment(
-        _orderId!,
-        _customerId!,
-      );
-      if (!mounted) return;
-      if (success) {
+    debugPrint('[PAYMENT_CONFIRM_BUTTON]');
+
+    // ── Double-tap guard ──────────────────────────────────────────
+    if (_isConfirming) {
+      debugPrint('[PAYMENT_CONFIRM] Already confirming, ignoring double-tap');
+      return;
+    }
+
+    // ── Guard: already paid ───────────────────────────────────────
+    if (_order?.paymentStatus == 'paid') {
+      debugPrint('[PAYMENT_CONFIRM] Already paid, navigating to success');
+      if (mounted) {
         Navigator.pushReplacementNamed(
           context,
           '/order-success',
           arguments: _orderId,
         );
       }
-    } catch (e) {
+      return;
+    }
+
+    setState(() {
+      _isConfirming = true;
+      _error = null;
+    });
+
+    try {
+      final success = await _paymentService
+          .confirmLocalPayment(_orderId!, _customerId!)
+          .timeout(
+            const Duration(seconds: 20),
+            onTimeout: () => throw TimeoutException(
+              '[PAYMENT_CONFIRM_TIMEOUT] Payment confirmation timed out after 20s',
+            ),
+          );
+
+      debugPrint('[PAYMENT_CONFIRM_DONE] success=$success');
+      if (!mounted) return;
+
+      if (success) {
+        debugPrint('[PAYMENT_NAVIGATE_SUCCESS] orderId=$_orderId');
+        Navigator.pushReplacementNamed(
+          context,
+          '/order-success',
+          arguments: _orderId,
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[PAYMENT_ERROR] $error');
+      debugPrint('[PAYMENT_STACK] $stackTrace');
       if (mounted) {
         setState(() {
           _isConfirming = false;
-          _error = e.toString().replaceFirst('Exception: ', '');
+          _error = error.toString().replaceFirst('Exception: ', '');
         });
       }
     }
@@ -143,28 +234,79 @@ class _PaymentScreenState extends State<PaymentScreen> {
         backgroundColor: AppColors.background,
         body: SafeArea(
           child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.error_outline,
-                  size: 48,
-                  color: AppColors.destructive,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _error ?? 'Something went wrong.',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.destructive,
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: AppColors.destructive.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.error_outline,
+                      size: 40,
+                      color: AppColors.destructive,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () =>
-                      Navigator.pushReplacementNamed(context, '/home'),
-                  child: const Text('Go Home'),
-                ),
-              ],
+                  const SizedBox(height: 20),
+                  Text(
+                    'Payment Error',
+                    style: AppTextStyles.sectionTitle.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _error ?? 'Something went wrong.',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 140,
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: _onRetry,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text('Retry'),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      SizedBox(
+                        width: 140,
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: () =>
+                              Navigator.pushReplacementNamed(context, '/home'),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: AppColors.muted),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text('Go Home'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

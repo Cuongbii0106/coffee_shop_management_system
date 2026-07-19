@@ -1,46 +1,57 @@
 /// Defines fixed read-only permissions per role.
 /// SRS does not require dynamic RBAC; this is the single source of truth.
+///
+/// Only Customer, Staff, and Admin are predefined.
+/// Manager (or any custom role) is NOT predefined — it is created via UC30
+/// and its permissions are resolved at runtime from the roles table.
 class FixedRolePermissions {
   FixedRolePermissions._();
 
+  // ── All known permissions across every predefined role ───────────────
+
+  static const List<String> allKnownPermissions = [
+    'View Menu',
+    'Place Order',
+    'Cancel Own Order',
+    'Process Orders',
+    'Manage Products',
+    'Manage Categories',
+    'Manage Promotions',
+    'View Reports',
+    'Manage Customers',
+    'Manage Employees',
+    'Manage Roles',
+    'System Settings',
+    'Campaigns',
+    'Audit Logs',
+  ];
+
   static const List<String> customerPermissions = [
-    'Browse & search products',
-    'View product details',
-    'Add to cart',
-    'Place orders',
-    'Track orders',
-    'Manage profile & addresses',
-    'View order history',
-    'Cancel pending orders',
-    'Write product reviews',
-    'Receive notifications',
+    'View Menu',
+    'Place Order',
+    'Cancel Own Order',
   ];
 
   static const List<String> staffPermissions = [
-    'View dashboard',
-    'Process orders (confirm, prepare, deliver)',
-    'Manage menu categories',
-    'Manage products',
-    'Manage promotions',
-    'View revenue reports',
-    'Read customer feedback',
-    'Manage own profile',
+    'View Menu',
+    'Process Orders',
+    'Manage Products',
+    'Manage Categories',
+    'Manage Promotions',
+    'View Reports',
   ];
 
-  static const List<String> managerPermissions = [
-    ...staffPermissions,
-    'View staff performance reports',
-  ];
+  // Manager is NOT a predefined role.
+  // It can be created manually via UC30 with custom permissions.
 
   static const List<String> adminPermissions = [
-    'View admin dashboard',
-    'Manage customer accounts (lock/unlock)',
-    'Manage employee accounts (CRUD)',
-    'View authorization matrix',
-    'Manage campaigns',
-    'Configure system settings',
-    'View admin reports',
-    'View audit logs',
+    'Manage Customers',
+    'Manage Employees',
+    'Manage Roles',
+    'System Settings',
+    'Campaigns',
+    'Audit Logs',
+    'View Reports',
   ];
 
   static List<String> forRole(String role) {
@@ -49,19 +60,23 @@ class FixedRolePermissions {
         return customerPermissions;
       case 'staff':
         return staffPermissions;
-      case 'manager':
-        return managerPermissions;
       case 'admin':
         return adminPermissions;
       default:
+        // Custom roles (e.g. manager created via UC30) return empty
+        // until UC30 dynamic RBAC is fully implemented.
         return [];
     }
+  }
+
+  /// Returns true if [permission] is granted to [role].
+  static bool hasPermission(String role, String permission) {
+    return forRole(role).contains(permission);
   }
 
   static Map<String, List<String>> get allPermissions => {
     'Customer': customerPermissions,
     'Staff': staffPermissions,
-    'Manager': managerPermissions,
     'Admin': adminPermissions,
   };
 }

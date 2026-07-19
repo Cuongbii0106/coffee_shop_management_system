@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../data/models/product_model.dart';
 import '../../data/models/product_size_model.dart';
 import '../../data/repositories/product_repository.dart';
@@ -140,8 +141,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
 
     final cartProvider = context.read<CartProvider>();
+    // Ensure CartProvider is initialized for this customer
+    if (cartProvider.customerId == null) {
+      await cartProvider.initializeForCustomer(auth.currentUser!.id);
+    }
+
     final size = _selectedSize;
-    if (size == null || size.id == null) return;
+    if (size == null || size.id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a size.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     final product = _detail?.product;
     if (product == null) return;
 
@@ -185,13 +199,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           );
         }
       }
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('Add to Cart failure: $e');
+      debugPrintStack(stackTrace: stack);
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to add to cart.'),
+          SnackBar(
+            content: Text('${e.toString().replaceFirst('Exception: ', '')}'),
             behavior: SnackBarBehavior.floating,
+            backgroundColor: AppColors.destructive,
+            margin: const EdgeInsets.all(16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -346,20 +367,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            product.imagePath ?? '',
+          ProductImage(
+            imagePath: product.imagePath,
             fit: BoxFit.cover,
             width: double.infinity,
-            errorBuilder: (context, error, stackTrace) {
-              return Container(
-                color: AppColors.muted,
-                child: const Icon(
-                  Icons.coffee,
-                  size: 80,
-                  color: AppColors.textMuted,
-                ),
-              );
-            },
           ),
           Container(
             decoration: BoxDecoration(

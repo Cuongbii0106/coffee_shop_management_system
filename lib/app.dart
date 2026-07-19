@@ -42,6 +42,7 @@ import 'screens/customer/product_detail_screen.dart';
 import 'screens/customer/product_search_screen.dart';
 import 'screens/customer/cart_screen.dart';
 import 'screens/customer/checkout_screen.dart';
+import 'screens/customer/customer_menu_screen.dart';
 import 'screens/customer/payment_screen.dart';
 import 'screens/customer/voucher_selection_screen.dart';
 import 'screens/customer/order_success_screen.dart';
@@ -55,6 +56,7 @@ import 'screens/customer/forgot_password_screen.dart';
 import 'screens/customer/enter_otp_screen.dart';
 import 'screens/customer/reset_password_screen.dart';
 import 'screens/admin/admin_navigation_holder.dart';
+import 'screens/admin/admin_users_screen.dart';
 import 'screens/staff/staff_navigation_holder.dart';
 
 class BrewMateApp extends StatelessWidget {
@@ -96,6 +98,7 @@ class BrewMateApp extends StatelessWidget {
           '/reset-password': (context) => const ResetPasswordScreen(),
           '/home': (context) => const CustomerHomeScreen(),
           '/product-detail': (context) => const ProductDetailScreen(),
+          '/menu': (context) => const CustomerMenuScreen(),
           '/product-search': (context) => const ProductSearchScreen(),
           '/cart': (context) => const CartScreen(),
           '/checkout': (context) => const CheckoutScreen(),
@@ -115,6 +118,12 @@ class BrewMateApp extends StatelessWidget {
           '/admin/campaign/edit': (context) => const CreateCampaignScreen(),
           '/admin/reports': (context) => const ReportsScreen(),
           '/admin/audit-logs': (context) => const AuditLogsScreen(),
+          '/admin/staff-registry': (context) => Scaffold(
+            appBar: AppBar(title: const Text('Staff Registry')),
+            body: const AdminUsersScreen(
+              initialSection: AdminUsersSection.staff,
+            ),
+          ),
           '/staff': (context) => const StaffNavigationHolder(),
           '/staff/orders': (context) => const StaffOrdersScreen(),
           '/staff/order-detail': (context) => const StaffOrderDetailScreen(),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Seeds sample data only when the corresponding table is empty.
@@ -19,6 +20,13 @@ class DatabaseSeeder {
     await _seedDemoCustomer(db);
     await seedRolesAndEmployees(db);
     await seedSystemSettings(db);
+  }
+
+  /// Idempotent startup check — seeds missing demo accounts without
+  /// touching existing real accounts. Safe to call on every app launch.
+  static Future<void> ensureDemoAccounts(Database db) async {
+    await _seedRoles(db); // ensure roles exist before employees
+    await _seedEmployees(db); // per-account idempotent check
   }
 
   static Future<void> seedSystemSettings(Database db) async {
@@ -449,12 +457,7 @@ class DatabaseSeeder {
       'created_at': now,
       'updated_at': now,
     });
-    await db.insert('roles', {
-      'name': 'manager',
-      'description': 'Store manager',
-      'created_at': now,
-      'updated_at': now,
-    });
+    // Manager role is NOT pre-seeded — it can be created manually via UC30.
     await db.insert('roles', {
       'name': 'admin',
       'description': 'System administrator',
@@ -463,62 +466,125 @@ class DatabaseSeeder {
     });
   }
 
-  // ── Demo Employees ────────────────────────────────────────────────────
+  // ── Demo Employees (idempotent per-account with collision detection) ──
 
   static Future<void> _seedEmployees(Database db) async {
-    final count = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT COUNT(*) FROM employees'),
-    );
-    if (count != null && count > 0) return;
-
-    // PasswordHasher not available in static context; import and use.
-    final salt1 = _generateSalt();
-    final salt2 = _generateSalt();
-    final hash1 = _sha256('$salt1:staff123');
-    final hash2 = _sha256('$salt2:admin123');
-
     const now = '2026-07-01T00:00:00.000Z';
+    final conflicts = <String>[];
 
-    // Staff demo
-    await db.insert('employees', {
-      'role_id': 1, // staff
-      'employee_code': 'STF001',
-      'full_name': 'BrewMate Staff',
-      'email': 'staff@brewmate.com',
-      'phone': '0900000001',
-      'password_hash': hash1,
-      'password_salt': salt1,
-      'status': 'active',
-      'failed_login_attempts': 0,
-      'created_at': now,
-      'updated_at': now,
-    });
+    // ── Staff demo: staff@brewmate.com / staff123 ────────────────────────
+    await _seedEmployee(
+      db,
+      now,
+      conflicts,
+      email: 'staff@brewmate.com',
+      code: 'STF001',
+      name: 'BrewMate Staff',
+      phone: '0900000001',
+      password: 'staff123',
+      roleName: 'staff',
+    );
 
-    // Admin demo
-    await db.insert('employees', {
-      'role_id': 3, // admin
-      'employee_code': 'ADM001',
-      'full_name': 'BrewMate Admin',
-      'email': 'admin@brewmate.com',
-      'phone': '0900000002',
-      'password_hash': hash2,
-      'password_salt': salt2,
-      'status': 'active',
-      'failed_login_attempts': 0,
-      'created_at': now,
-      'updated_at': now,
-    });
+    // ── Admin demo: admin@brewmate.com / admin123 ────────────────────────
+    await _seedEmployee(
+      db,
+      now,
+      conflicts,
+      email: 'admin@brewmate.com',
+      code: 'ADM001',
+      name: 'BrewMate Admin',
+      phone: '0900000002',
+      password: 'admin123',
+      roleName: 'admin',
+    );
+
+    if (conflicts.isNotEmpty) {
+      debugPrint('[SEED_CONFLICT] ${conflicts.join('; ')}');
+    }
+  }
+
+  static Future<void> _seedEmployee(
+    Database db,
+    String now,
+    List<String> conflicts, {
+    required String email,
+    required String code,
+    required String name,
+    required String phone,
+    required String password,
+    required String roleName,
+  }) async {
+    final lowerEmail = email.toLowerCase();
+
+    // Lookup role ID by name — no hardcoded IDs
+    final roleRows = await db.rawQuery(
+      'SELECT id FROM roles WHERE LOWER(name) = LOWER(?) LIMIT 1',
+      [roleName],
+    );
+    if (roleRows.isEmpty) {
+      conflicts.add('$roleName role not found in roles table — skipping seed.');
+      return;
+    }
+    final roleId = roleRows.first['id'] as int;
+
+    // Check for collision: same email but different code, or same code but different email
+    final rows = await db.rawQuery(
+      'SELECT employee_code, email FROM employees WHERE LOWER(email) = ? OR employee_code = ?',
+      [lowerEmail, code],
+    );
+
+    if (rows.isEmpty) {
+      // Safe to insert
+      final salt = _generateSalt();
+      final hash = _hashPassword(password, salt);
+      await db.insert('employees', {
+        'role_id': roleId,
+        'employee_code': code,
+        'full_name': name,
+        'email': email,
+        'phone': phone,
+        'password_hash': hash,
+        'password_salt': salt,
+        'status': 'active',
+        'failed_login_attempts': 0,
+        'created_at': now,
+        'updated_at': now,
+      });
+      debugPrint('[SEED_OK] $roleName demo inserted: $email / $code');
+      return;
+    }
+
+    // Records exist — check for mismatches
+    for (final row in rows) {
+      final existingCode = row['employee_code'] as String;
+      final existingEmail = (row['email'] as String).toLowerCase();
+
+      if (existingEmail == lowerEmail && existingCode == code) {
+        // Exact match — already seeded, nothing to do
+        debugPrint(
+          '[SEED_SKIP] $roleName demo already present: $email / $code',
+        );
+        return;
+      }
+
+      // Partial collision — email matches but code differs, or vice versa
+      conflicts.add(
+        '$roleName demo conflict: wanted $email/$code, found $existingEmail/$existingCode',
+      );
+    }
+  }
+
+  /// Hash a password using the same format as PasswordHasher.
+  static String _hashPassword(String password, String salt) {
+    final combined = '$salt:$password';
+    final bytes = utf8.encode(combined);
+    return sha256.convert(bytes).toString();
   }
 
   static String _generateSalt() {
     final r = _RandomSecure();
     final bytes = List<int>.generate(32, (_) => r.nextInt(256));
     return base64Url.encode(bytes);
-  }
-
-  static String _sha256(String input) {
-    final bytes = utf8.encode(input);
-    return sha256.convert(bytes).toString();
   }
 }
 

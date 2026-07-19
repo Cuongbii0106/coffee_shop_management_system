@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/session/session_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../data/models/order_detail_model.dart';
 import '../../data/models/order_model.dart';
 import '../../data/repositories/feedback_repository.dart';
@@ -860,13 +861,12 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
               (item) => ListTile(
                 leading: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
-                    item.orderItem.productImagePath ?? '',
+                  child: ProductImage(
+                    imagePath: item.orderItem.productImagePath,
                     width: 40,
                     height: 40,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        const Icon(Icons.coffee, color: AppColors.primary),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
                 title: Text(

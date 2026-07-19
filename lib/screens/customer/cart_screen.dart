@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/session/session_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../data/models/cart_item_detail_model.dart';
 import '../../providers/cart_provider.dart';
 
@@ -14,6 +15,8 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
+  bool _checkoutInProgress = false;
+
   @override
   void initState() {
     super.initState();
@@ -22,6 +25,7 @@ class _CartScreenState extends State<CartScreen> {
 
   Future<void> _guardAndLoad() async {
     final cid = await SessionManager.getCustomerId();
+    debugPrint('[CART_GUARD] customerId=$cid');
     if (cid == null) {
       if (mounted) {
         Navigator.pushReplacementNamed(context, '/login');
@@ -31,8 +35,12 @@ class _CartScreenState extends State<CartScreen> {
     if (mounted) {
       final cartProvider = context.read<CartProvider>();
       if (cartProvider.customerId == null) {
+        debugPrint('[CART_GUARD] Initializing CartProvider for $cid');
         await cartProvider.initializeForCustomer(cid);
       } else {
+        debugPrint(
+          '[CART_GUARD] Reloading cart for customer ${cartProvider.customerId}',
+        );
         await cartProvider.loadCart();
       }
     }
@@ -44,6 +52,62 @@ class _CartScreenState extends State<CartScreen> {
     } else {
       Navigator.pushReplacementNamed(context, '/home');
     }
+  }
+
+  void _onCheckout() {
+    debugPrint('[CHECKOUT_NAVIGATE] Checkout button pressed');
+
+    // ── Double-tap guard ─────────────────────────────────────────────
+    if (_checkoutInProgress) {
+      debugPrint('[CHECKOUT_NAVIGATE] Already navigating, ignoring double-tap');
+      return;
+    }
+
+    final cartProvider = context.read<CartProvider>();
+
+    // ── Validate cart state ──────────────────────────────────────────
+    if (cartProvider.items.isEmpty) {
+      debugPrint('[CHECKOUT_NAVIGATE] Cart is empty, cannot checkout');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Your cart is empty.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (cartProvider.hasUnavailableItem) {
+      debugPrint(
+        '[CHECKOUT_NAVIGATE] Cart has unavailable items, cannot checkout',
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please remove unavailable items before checkout.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (cartProvider.customerId == null) {
+      debugPrint('[CHECKOUT_NAVIGATE] No customer ID, redirecting to login');
+      Navigator.pushReplacementNamed(context, '/login');
+      return;
+    }
+
+    _checkoutInProgress = true;
+    debugPrint('[CHECKOUT_NAVIGATE] Navigating to /checkout');
+
+    // Navigate and reset guard when screen returns
+    Navigator.pushNamed(context, '/checkout').then((_) {
+      debugPrint('[CHECKOUT_NAVIGATE] Returned from checkout');
+      _checkoutInProgress = false;
+      // Reload cart to reflect any changes (e.g., cleared after order)
+      if (mounted) {
+        context.read<CartProvider>().loadCart();
+      }
+    });
   }
 
   Future<void> _onIncrease(CartItemDetailModel detail) async {
@@ -129,10 +193,6 @@ class _CartScreenState extends State<CartScreen> {
         ),
       ),
     );
-  }
-
-  void _onCheckout() {
-    Navigator.pushNamed(context, '/checkout');
   }
 
   @override
@@ -254,26 +314,12 @@ class _CartScreenState extends State<CartScreen> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(18),
-                child: Image.network(
-                  detail.productImagePath ?? '',
+                child: ProductImage(
+                  imagePath: detail.productImagePath,
                   width: 80,
                   height: 80,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        color: AppColors.muted,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Icon(
-                        Icons.coffee,
-                        color: AppColors.textMuted,
-                        size: 32,
-                      ),
-                    );
-                  },
+                  borderRadius: BorderRadius.circular(18),
                 ),
               ),
               const SizedBox(width: 14),

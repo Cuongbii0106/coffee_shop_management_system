@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../core/session/session_manager.dart';
 import '../data/models/customer_model.dart';
@@ -30,9 +31,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isInitializing => _isInitializing;
   bool get isLoggedIn => _currentUser != null || _currentEmployee != null;
   bool get isCustomer => _accountType == 'customer';
-  bool get isStaff =>
-      _accountType == 'employee' &&
-      (_currentRole == 'staff' || _currentRole == 'manager');
+  bool get isStaff => _accountType == 'employee' && _currentRole == 'staff';
   bool get isAdmin => _accountType == 'employee' && _currentRole == 'admin';
   String get displayName =>
       _currentUser?.fullName ?? _currentEmployee?.fullName ?? '';
@@ -48,11 +47,18 @@ class AuthProvider extends ChangeNotifier {
         final eid = await SessionManager.getEmployeeId();
         if (eid != null) {
           final employee = await _employeeRepo.findById(eid);
-          if (employee != null && employee.isActive) {
+          if (employee != null &&
+              employee.isActive &&
+              employee.isSupportedRole) {
             _currentEmployee = employee;
             _accountType = 'employee';
-            _currentRole = employee.roleName ?? 'staff';
+            _currentRole = employee.normalizedRole;
           } else {
+            if (employee != null && !employee.isSupportedRole) {
+              debugPrint(
+                '[UNSUPPORTED_EMPLOYEE_ROLE] employeeId=${employee.id} role=${employee.roleName}',
+              );
+            }
             await SessionManager.clearSession();
           }
         }
@@ -90,33 +96,95 @@ class AuthProvider extends ChangeNotifier {
       final fresh = await _employeeRepo.findById(_currentEmployee!.id!);
       if (fresh != null) {
         _currentEmployee = fresh;
-        _currentRole = fresh.roleName ?? 'staff';
+        _currentRole = fresh.normalizedRole;
         notifyListeners();
       }
     }
   }
 
-  // ── Login (email or phone) ─────────────────────────────────────────────
+  // ── Login (two-phase: Phase A resolve → Phase B authenticate) ──────────
 
   Future<bool> login({required String email, required String password}) async {
     _setLoading(true);
     _clearError();
-    final result = await _authService.login(input: email, password: password);
-    if (result.isSuccess) {
-      _currentUser = result.customer;
-      _currentEmployee = null;
-      _accountType = 'customer';
-      _currentRole = 'customer';
-      _setLoading(false);
-      return true;
-    } else {
-      _errorMessage = result.errorMessage;
+
+    // Clear stale state — prevents cross-contamination
+    _currentUser = null;
+    _currentEmployee = null;
+    _accountType = '';
+    _currentRole = '';
+    // Also clear any partial session from a previous failed attempt
+    await SessionManager.clearSession();
+
+    // ── Phase A: identity resolution (read-only, no side effects) ─────
+    debugPrint('[LOGIN_PHASE_A]');
+    final identity = await _authService.resolveIdentity(email);
+
+    // Cross-table collision — identifier exists in BOTH tables
+    if (identity.hasConflict) {
+      _errorMessage = 'Account data conflict. Please contact support.';
+      debugPrint(
+        '[LOGIN_COLLISION] identifier exists in both customers and employees',
+      );
       _setLoading(false);
       return false;
     }
+
+    // ── Phase B: authenticate exactly one resolved account ─────────────
+    if (identity.customer != null) {
+      // Customer-only path
+      debugPrint('[LOGIN_CUSTOMER_LOOKUP]');
+      final custResult = await _authService.login(
+        input: email,
+        password: password,
+      );
+      if (custResult.isSuccess && custResult.customer != null) {
+        _currentUser = custResult.customer;
+        _accountType = 'customer';
+        _currentRole = 'customer';
+        debugPrint(
+          '[LOGIN_ACCOUNT_RESOLVED] type=customer id=${custResult.customer!.id} role=customer',
+        );
+        _setLoading(false);
+        return true;
+      }
+      _errorMessage = custResult.errorMessage;
+      _setLoading(false);
+      return false;
+    }
+
+    if (identity.employee != null) {
+      // Employee-only path
+      debugPrint('[LOGIN_EMPLOYEE_LOOKUP]');
+      final empResult = await _authService.loginEmployee(
+        input: email,
+        password: password,
+      );
+      if (empResult.isSuccess && empResult.employee != null) {
+        _currentEmployee = empResult.employee;
+        _accountType = 'employee';
+        _currentRole = empResult.employee!.normalizedRole;
+        debugPrint(
+          '[LOGIN_ACCOUNT_RESOLVED] type=employee id=${empResult.employee!.id} role=$_currentRole',
+        );
+        debugPrint(
+          '[LOGIN_SESSION_SAVED] accountType=$_accountType role=$_currentRole',
+        );
+        _setLoading(false);
+        return true;
+      }
+      _errorMessage = empResult.errorMessage;
+      _setLoading(false);
+      return false;
+    }
+
+    // No identity found at all
+    _errorMessage = 'Incorrect credentials.';
+    _setLoading(false);
+    return false;
   }
 
-  // ── Staff Login ────────────────────────────────────────────────────────
+  // ── Staff Login (explicit, kept for admin usage) ───────────────────────
 
   Future<bool> staffLogin({
     required String input,
@@ -124,15 +192,18 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     _setLoading(true);
     _clearError();
+    _currentUser = null;
+    _currentEmployee = null;
+    _accountType = '';
+    _currentRole = '';
     final result = await _authService.loginEmployee(
       input: input,
       password: password,
     );
-    if (result.isSuccess) {
+    if (result.isSuccess && result.employee != null) {
       _currentEmployee = result.employee;
-      _currentUser = null;
       _accountType = 'employee';
-      _currentRole = result.employee!.roleName ?? 'staff';
+      _currentRole = result.employee!.normalizedRole;
       _setLoading(false);
       return true;
     } else {
@@ -149,7 +220,6 @@ class AuthProvider extends ChangeNotifier {
     required String email,
     required String phone,
     required String password,
-    required String role,
   }) async {
     _setLoading(true);
     _clearError();

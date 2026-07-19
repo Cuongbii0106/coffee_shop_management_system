@@ -67,6 +67,18 @@ class ProductRepository {
     return rows.map((r) => ProductModel.fromMap(r)).toList();
   }
 
+  Future<List<ProductModel>> getAllVisibleProducts() async {
+    final db = await _db.db;
+    final rows = await db.rawQuery('''
+      SELECT p.* FROM products p
+      JOIN categories c ON p.category_id = c.id
+      WHERE p.availability_status NOT IN ('hidden', 'discontinued')
+        AND c.status = 'visible'
+      ORDER BY p.is_best_seller DESC, p.is_featured DESC, p.name ASC
+    ''');
+    return rows.map((r) => ProductModel.fromMap(r)).toList();
+  }
+
   // ── Search ─────────────────────────────────────────────────────────────
 
   Future<List<ProductModel>> searchProducts(
@@ -79,7 +91,7 @@ class ProductRepository {
     String sql = '''
       SELECT p.* FROM products p
       JOIN categories c ON p.category_id = c.id
-      WHERE (p.name LIKE ? OR p.description LIKE ?)
+      WHERE (LOWER(p.name) LIKE LOWER(?) OR LOWER(p.description) LIKE LOWER(?))
         AND p.availability_status NOT IN ('hidden', 'discontinued')
         AND c.status = 'visible'
     ''';

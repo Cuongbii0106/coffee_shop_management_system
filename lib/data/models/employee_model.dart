@@ -38,9 +38,18 @@ class EmployeeModel {
   bool get isActive => status == 'active';
   bool get isLocked => status == 'locked';
   bool get isDisabled => status == 'disabled';
-  bool get isStaff => roleName == 'staff';
-  bool get isManager => roleName == 'manager';
-  bool get isAdmin => roleName == 'admin';
+
+  /// Normalized role name for authorization checks (lowercase, trimmed).
+  String get normalizedRole => (roleName ?? '').trim().toLowerCase();
+
+  /// Only 'staff' and 'admin' are supported in this release.
+  /// Manager, supervisor, or any custom role is NOT supported for login.
+  bool get isSupportedRole =>
+      normalizedRole == 'staff' || normalizedRole == 'admin';
+
+  bool get isStaff => normalizedRole == 'staff';
+  bool get isManager => normalizedRole == 'manager';
+  bool get isAdmin => normalizedRole == 'admin';
 
   factory EmployeeModel.fromMap(Map<String, dynamic> map) {
     return EmployeeModel(

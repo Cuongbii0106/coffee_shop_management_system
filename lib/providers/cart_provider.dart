@@ -82,8 +82,10 @@ class CartProvider extends ChangeNotifier {
       await loadCart();
       _setUpdating(false);
       return true;
-    } catch (e) {
+    } catch (e, stack) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      debugPrint('Add to Cart error: $_errorMessage');
+      debugPrintStack(stackTrace: stack);
       _setUpdating(false);
       return false;
     }

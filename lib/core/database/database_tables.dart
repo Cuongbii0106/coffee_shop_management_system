@@ -223,6 +223,8 @@ class DatabaseTables {
       delivering_at TEXT,
       completed_at TEXT,
       cancelled_at TEXT,
+      processed_by_employee_id INTEGER REFERENCES employees(id) ON DELETE SET NULL,
+      updated_at TEXT,
       FOREIGN KEY (customer_id) REFERENCES customers(id),
       FOREIGN KEY (address_id) REFERENCES customer_addresses(id),
       FOREIGN KEY (promotion_id) REFERENCES promotions(id)

@@ -47,37 +47,50 @@ class StaffOrderProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
+      debugPrint('[STAFF_DASHBOARD_LOAD_START]');
       _counts = await _repo.getDashboardCounts();
       _todayCompleted = await _repo.getTodayCompletedCount();
       _todayRevenue = await _repo.getTodayRevenue();
       _recentOrders = await _repo.getRecentOrders();
+      debugPrint(
+        '[STAFF_DASHBOARD_LOAD_DONE] recent=${_recentOrders.length} counts=$_counts',
+      );
       _error = null;
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('[STAFF_ORDERS_ERROR] $e');
+      debugPrint('[STAFF_ORDERS_STACK] $stack');
       _error = 'Failed to load dashboard.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
-    _isLoading = false;
-    notifyListeners();
   }
 
   Future<void> loadOrders({String? status, String? keyword}) async {
     _isLoading = true;
     notifyListeners();
     try {
+      debugPrint('[STAFF_ORDERS_LOAD_START] filter=$status keyword=$keyword');
       _orders = await _repo.getAllOrders(
         status: status ?? _filter,
-        keyword: keyword,
+        keyword: keyword ?? _keyword,
       );
       _error = null;
-    } catch (e) {
+      debugPrint('[STAFF_ORDERS_PROVIDER_DONE] count=${_orders.length}');
+    } catch (error, stackTrace) {
+      debugPrint('[STAFF_ORDERS_ERROR] $error');
+      debugPrint('[STAFF_ORDERS_STACK] $stackTrace');
       _error = 'Failed to load orders.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
-    _isLoading = false;
-    notifyListeners();
   }
 
   void setFilter(String f) {
-    _filter = f;
-    loadOrders(status: f);
+    final normalized = f.trim().toLowerCase();
+    _filter = normalized;
+    loadOrders(status: normalized);
   }
 
   void setKeyword(String k) {
@@ -102,6 +115,11 @@ class StaffOrderProvider extends ChangeNotifier {
 
   Future<bool> updateStatus(int orderId) async {
     if (_employeeId == null) return false;
+    if (_isUpdating) {
+      debugPrint('[STAFF_PROCESS] Already processing, ignoring double-tap');
+      return false;
+    }
+    debugPrint('[STAFF_PROCESS_START] orderId=$orderId');
     _isUpdating = true;
     _error = null;
     notifyListeners();
@@ -111,14 +129,19 @@ class StaffOrderProvider extends ChangeNotifier {
         employeeId: _employeeId!,
       );
       if (ok) {
+        debugPrint('[STAFF_PROCESS_RELOAD_START]');
         await loadOrderDetail(orderId);
         await loadDashboard();
         await loadOrders();
+        debugPrint('[STAFF_PROCESS_RELOAD_DONE]');
       }
       _isUpdating = false;
       notifyListeners();
+      debugPrint('[STAFF_PROCESS_DONE] ok=$ok');
       return ok;
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('[STAFF_PROCESS_ERROR] $e');
+      debugPrint('[STAFF_PROCESS_STACK] $stack');
       _error = e.toString().replaceFirst('Exception: ', '');
       _isUpdating = false;
       notifyListeners();

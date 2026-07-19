@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/staff_menu_provider.dart';
 
@@ -126,15 +127,11 @@ class _StaffMenuScreenState extends State<StaffMenuScreen> {
                           child: ListTile(
                             leading: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: Image.network(
-                                pr['image_path'] as String? ?? '',
+                              child: ProductImage(
+                                imagePath: pr['image_path'] as String?,
                                 width: 50,
                                 height: 50,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(
-                                  Icons.coffee,
-                                  color: AppColors.textMuted,
-                                ),
                               ),
                             ),
                             title: Text(

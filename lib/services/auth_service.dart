@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../core/security/password_hasher.dart';
 import '../core/session/session_manager.dart';
 import '../data/models/authenticated_account.dart';
@@ -13,7 +15,29 @@ class AuthService {
   final AuthRepository _customerRepo = AuthRepository();
   final EmployeeRepository _employeeRepo = EmployeeRepository();
 
-  // ── Register ───────────────────────────────────────────────────────────
+  // ── Phase A: Identity resolution (read-only, no side effects) ────────────
+
+  /// Resolve an identifier to Customer and/or Employee records.
+  /// Never verifies passwords, never updates attempts, never saves sessions.
+  /// Returns an [IdentityResult] indicating which records were found.
+  Future<IdentityResult> resolveIdentity(String input) async {
+    final trimmed = input.trim();
+
+    final customer = await _customerRepo.findCustomerByEmailOrPhone(trimmed);
+    final employee = await _employeeRepo.findByEmailOrPhoneOrCode(trimmed);
+
+    debugPrint(
+      '[IDENTITY_RESOLVE] input=$trimmed customerFound=${customer != null} employeeFound=${employee != null}',
+    );
+
+    return IdentityResult(
+      customer: customer,
+      employee: employee,
+      hasConflict: customer != null && employee != null,
+    );
+  }
+
+  // ── Phase B: Authenticate (password verify, side effects) ──────────────
 
   Future<AuthResult> register({
     required String fullName,
@@ -164,10 +188,21 @@ class AuthService {
       return StaffAuthResult.error('Incorrect credentials.');
     }
 
+    // ── Fail-closed: only staff and admin roles are supported ───────────
+    if (!employee.isSupportedRole) {
+      debugPrint(
+        '[UNSUPPORTED_EMPLOYEE_ROLE] employeeId=${employee.id} role=${employee.roleName}',
+      );
+      // Do NOT save session for unsupported roles
+      return StaffAuthResult.error(
+        'This employee role is not supported. Please contact an administrator.',
+      );
+    }
+
     await _employeeRepo.resetFailedAttempts(employee.id!);
     await SessionManager.saveEmployeeSession(
       employeeId: employee.id!,
-      role: employee.roleName ?? 'staff',
+      role: employee.normalizedRole,
     );
     return StaffAuthResult.success(employee);
   }
@@ -284,4 +319,17 @@ class StaffAuthResult {
 
   factory StaffAuthResult.error(String message) =>
       StaffAuthResult._(errorMessage: message, isSuccess: false);
+}
+
+/// Result of Phase A identity resolution — read-only, no side effects.
+class IdentityResult {
+  final CustomerModel? customer;
+  final EmployeeModel? employee;
+  final bool hasConflict;
+
+  const IdentityResult({
+    this.customer,
+    this.employee,
+    required this.hasConflict,
+  });
 }

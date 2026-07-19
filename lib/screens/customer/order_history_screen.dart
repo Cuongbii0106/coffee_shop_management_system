@@ -259,6 +259,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
             Expanded(
               child: op.isLoadingHistory
                   ? const Center(child: CircularProgressIndicator())
+                  : op.errorMessage != null && op.orders.isEmpty
+                  ? _buildError(op)
                   : op.orders.isEmpty
                   ? _buildEmpty()
                   : TabBarView(
@@ -444,37 +446,106 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
     );
   }
 
-  Widget _buildEmpty() {
+  Widget _buildError(OrderProvider op) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: AppColors.destructive.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.error_outline,
+                color: AppColors.destructive,
+                size: 40,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Failed to Load Orders',
+              style: AppTextStyles.sectionTitle.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              op.errorMessage ?? 'Something went wrong.',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textMuted,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: 200,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () => op.loadOrderHistory(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text('Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmpty() {
+    return RefreshIndicator(
+      onRefresh: () => context.read<OrderProvider>().loadOrderHistory(),
+      child: ListView(
         children: [
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              color: AppColors.input,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.receipt_long_outlined,
-              color: AppColors.textMuted,
-              size: 44,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'No Orders',
-            style: AppTextStyles.sectionTitle.copyWith(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Your orders will appear here.',
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.textMuted,
+          SizedBox(
+            height: MediaQuery.of(context).size.height * 0.5,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
+                      color: AppColors.input,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.receipt_long_outlined,
+                      color: AppColors.textMuted,
+                      size: 44,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'No Orders',
+                    style: AppTextStyles.sectionTitle.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Your orders will appear here.',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

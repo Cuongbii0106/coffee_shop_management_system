@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/session/session_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/product_model.dart';
 import '../../data/repositories/product_repository.dart';
@@ -28,6 +29,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
   String _query = '';
   bool _isSearching = false;
   int? _customerId;
+  int _requestId = 0; // generation counter — discards stale responses
 
   @override
   void initState() {
@@ -75,20 +77,40 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
 
   Future<void> _performSearch(String keyword) async {
     if (keyword.isEmpty) return;
+    final normalized = keyword.trim();
+    final requestId = ++_requestId; // capture current generation
+    debugPrint('[PRODUCT_SEARCH_INPUT] raw=$keyword');
+    debugPrint(
+      '[PRODUCT_SEARCH_NORMALIZED] keyword=$normalized requestId=$requestId',
+    );
+    debugPrint(
+      '[PRODUCT_SEARCH_QUERY_START] keyword=$normalized categoryId=$_selectedCategoryId',
+    );
     setState(() => _isSearching = true);
     try {
       final results = await _productRepo.searchProducts(
-        keyword,
+        normalized,
         categoryId: _selectedCategoryId,
       );
-      if (mounted) {
-        setState(() {
-          _results = results;
-          _isSearching = false;
-        });
+      if (!mounted) return;
+      // Discard stale results if a newer request has started
+      if (requestId != _requestId) {
+        debugPrint(
+          '[PRODUCT_SEARCH_STALE] requestId=$requestId current=$_requestId — discarding',
+        );
+        return;
       }
-    } catch (e) {
-      if (mounted) setState(() => _isSearching = false);
+      debugPrint('[PRODUCT_SEARCH_QUERY_DONE] count=${results.length}');
+      setState(() {
+        _results = results;
+        _isSearching = false;
+      });
+    } catch (error, stackTrace) {
+      if (!mounted) return;
+      if (requestId != _requestId) return;
+      debugPrint('[PRODUCT_SEARCH_ERROR] $error');
+      debugPrint('[PRODUCT_SEARCH_STACK] $stackTrace');
+      setState(() => _isSearching = false);
     }
   }
 
@@ -314,7 +336,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 14,
         mainAxisSpacing: 14,
-        childAspectRatio: 0.72,
+        childAspectRatio: 0.65,
       ),
       itemCount: _results.length,
       itemBuilder: (context, index) => _buildProductCard(_results[index]),
@@ -350,23 +372,11 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(20),
                   ),
-                  child: Image.network(
-                    product.imagePath ?? '',
-                    height: 120,
+                  child: ProductImage(
+                    imagePath: product.imagePath,
+                    height: 105,
                     width: double.infinity,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        height: 120,
-                        width: double.infinity,
-                        color: AppColors.muted,
-                        child: const Icon(
-                          Icons.coffee,
-                          size: 44,
-                          color: AppColors.textMuted,
-                        ),
-                      );
-                    },
                   ),
                 ),
                 if (product.isBestSeller)

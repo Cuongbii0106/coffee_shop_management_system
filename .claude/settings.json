@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter pub *)",
+      "Bash(unzip -p \"project_root/docs/SoftwareRequirementSpecification_for_TraditionalModel \\(1\\).docx\" word/document.xml)",
+      "Bash(grep -v '^$')",
+      "Bash(unzip -p \"project_root/docs/CAPSTONE PROJECT REPORT \\(3\\).docx\" word/document.xml)"
+    ]
+  }
+}

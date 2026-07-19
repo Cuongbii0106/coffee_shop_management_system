@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/session/session_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/checkout_provider.dart';
 
@@ -15,20 +16,98 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final TextEditingController _noteController = TextEditingController();
+  bool _initialized = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    debugPrint('[CHECKOUT_NAVIGATE] CheckoutScreen opened');
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initializeCheckout());
+  }
+
+  Future<void> _initializeCheckout() async {
+    if (_initialized) {
+      debugPrint('[CHECKOUT_INIT] Already initialized, skipping');
+      return;
+    }
+    _initialized = true;
+
+    try {
+      debugPrint('[CHECKOUT_INIT_START]');
+
+      // ── Verify customer session ────────────────────────────────────
       final cid = await SessionManager.getCustomerId();
+      debugPrint('[CHECKOUT_CUSTOMER_ID] id=$cid');
       if (cid == null) {
+        debugPrint('[CHECKOUT_INIT] No customer ID, redirecting to login');
         if (mounted) Navigator.pushReplacementNamed(context, '/login');
         return;
       }
-      if (mounted) {
-        await context.read<CheckoutProvider>().initialize(cid);
+
+      if (!mounted) return;
+
+      // ── Ensure CartProvider is initialized for this customer ───────
+      final cartProvider = context.read<CartProvider>();
+      debugPrint(
+        '[CHECKOUT_CART_INIT] CartProvider.customerId=${cartProvider.customerId}',
+      );
+      if (cartProvider.customerId != cid) {
+        debugPrint(
+          '[CHECKOUT_CART_INIT] Initializing CartProvider for customer $cid',
+        );
+        await cartProvider.initializeForCustomer(cid);
       }
-    });
+
+      if (!mounted) return;
+
+      // ── Guard: empty cart ──────────────────────────────────────────
+      if (cartProvider.items.isEmpty) {
+        debugPrint('[CHECKOUT_INIT] Cart is empty, going back');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your cart is empty. Add items before checkout.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        if (mounted) Navigator.pop(context);
+        return;
+      }
+
+      // ── Guard: unavailable items ───────────────────────────────────
+      if (cartProvider.hasUnavailableItem) {
+        debugPrint('[CHECKOUT_INIT] Cart has unavailable items, going back');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Some items are unavailable. Please review your cart.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        if (mounted) Navigator.pop(context);
+        return;
+      }
+
+      // ── Initialize CheckoutProvider ─────────────────────────────────
+      debugPrint('[CHECKOUT_INIT] Calling CheckoutProvider.initialize($cid)');
+      await context.read<CheckoutProvider>().initialize(cid);
+      debugPrint('[CHECKOUT_INIT_DONE]');
+    } catch (error, stackTrace) {
+      debugPrint('[CHECKOUT_INIT_ERROR] $error');
+      debugPrint('[CHECKOUT_INIT_STACK] $stackTrace');
+      if (mounted) {
+        final cp = context.read<CheckoutProvider>();
+        // Force loading off if it got stuck
+        // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+        cp.reset();
+      }
+    }
+  }
+
+  void _onRetry() {
+    debugPrint('[CHECKOUT_RETRY]');
+    _initialized = false;
+    _initializeCheckout();
   }
 
   @override
@@ -55,22 +134,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _onPlaceOrder() async {
     final cp = context.read<CheckoutProvider>();
+    debugPrint('[BANK_CHECKOUT_START] paymentMethod=${cp.paymentMethod}');
+
+    debugPrint('[BANK_ORDER_CREATE_START]');
     final orderId = await cp.placeOrder();
+    debugPrint('[BANK_ORDER_CREATE_DONE] orderId=$orderId');
+
     if (!mounted) return;
     if (orderId != null) {
       // Reload cart provider
       context.read<CartProvider>().loadCart();
 
       if (cp.paymentMethod == 'cash') {
+        debugPrint(
+          '[BANK_NAVIGATE_SUCCESS] Navigating to /order-success (cash)',
+        );
         Navigator.pushReplacementNamed(
           context,
           '/order-success',
           arguments: orderId,
         );
       } else {
+        debugPrint('[BANK_NAVIGATE_PAYMENT] orderId=$orderId');
         Navigator.pushReplacementNamed(context, '/payment', arguments: orderId);
       }
     } else if (cp.errorMessage != null) {
+      debugPrint('[BANK_ORDER_ERROR] ${cp.errorMessage}');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(cp.errorMessage!),
@@ -95,6 +184,93 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         body: const Center(child: CircularProgressIndicator()),
       );
     }
+
+    // ── Error state ──────────────────────────────────────────────────
+    if (cp.errorMessage != null && cp.cartItems.isEmpty) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: AppColors.background,
+          leading: GestureDetector(
+            onTap: _onBack,
+            child: Container(
+              margin: const EdgeInsets.all(8),
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.arrow_back,
+                color: AppColors.text,
+                size: 22,
+              ),
+            ),
+          ),
+          title: Text('Checkout', style: AppTextStyles.sectionTitle),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: AppColors.destructive.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.error_outline,
+                    color: AppColors.destructive,
+                    size: 40,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Failed to Load Checkout',
+                  style: AppTextStyles.sectionTitle.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  cp.errorMessage!,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: 200,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: _onRetry,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text('Retry'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // ── No address warning (but cart loaded OK) ──────────────────────
+    // Handled inline in _buildAddressCard
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -201,21 +377,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      d.productImagePath ?? '',
+                    child: ProductImage(
+                      imagePath: d.productImagePath,
                       width: 48,
                       height: 48,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: 48,
-                        height: 48,
-                        color: AppColors.muted,
-                        child: const Icon(
-                          Icons.coffee,
-                          size: 24,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                   const SizedBox(width: 12),

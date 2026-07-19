@@ -5,7 +5,9 @@ import '../../core/theme/app_text_styles.dart';
 import '../../providers/admin_dashboard_provider.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
-  const AdminDashboardScreen({super.key});
+  final VoidCallback? onNavigateToUsersStaff;
+
+  const AdminDashboardScreen({super.key, this.onNavigateToUsersStaff});
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -79,6 +81,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           Icons.badge,
                           Colors.green,
                           '${p.lockedEmployees} locked',
+                          onTap: widget.onNavigateToUsersStaff,
                         ),
                       ],
                     ),
@@ -114,37 +117,64 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     String value,
     IconData icon,
     Color color,
-    String subtitle,
-  ) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            Text(
-              title,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textMuted,
+    String subtitle, {
+    VoidCallback? onTap,
+  }) {
+    final card = Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 28),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
+          Text(
+            title,
+            style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-            ),
-          ],
-        ),
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                Icon(Icons.arrow_forward_ios, size: 10, color: color),
+              ],
+            ],
+          ),
+        ],
       ),
     );
+
+    if (onTap != null) {
+      return Expanded(
+        child: Semantics(
+          label: 'Open Staff Registry',
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: card,
+          ),
+        ),
+      );
+    }
+
+    return Expanded(child: card);
   }
 }

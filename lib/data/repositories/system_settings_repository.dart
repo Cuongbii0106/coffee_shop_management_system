@@ -11,8 +11,11 @@ class SystemSettingsRepository {
     return rows.map((r) => SystemSettingModel.fromMap(r)).toList();
   }
 
-  Future<SystemSettingModel?> getByKey(String key) async {
-    final db = await _db.db;
+  Future<SystemSettingModel?> getByKey(
+    String key, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await _db.db;
     final rows = await db.query(
       'system_settings',
       where: 'setting_key = ?',
@@ -23,18 +26,30 @@ class SystemSettingsRepository {
     return SystemSettingModel.fromMap(rows.first);
   }
 
-  Future<int?> getInt(String key, {int? fallback}) async {
-    final s = await getByKey(key);
+  Future<int?> getInt(
+    String key, {
+    int? fallback,
+    DatabaseExecutor? executor,
+  }) async {
+    final s = await getByKey(key, executor: executor);
     return s?.intValue ?? fallback;
   }
 
-  Future<bool?> getBool(String key, {bool? fallback}) async {
-    final s = await getByKey(key);
+  Future<bool?> getBool(
+    String key, {
+    bool? fallback,
+    DatabaseExecutor? executor,
+  }) async {
+    final s = await getByKey(key, executor: executor);
     return s?.boolValue ?? fallback;
   }
 
-  Future<String?> getString(String key, {String? fallback}) async {
-    final s = await getByKey(key);
+  Future<String?> getString(
+    String key, {
+    String? fallback,
+    DatabaseExecutor? executor,
+  }) async {
+    final s = await getByKey(key, executor: executor);
     return s != null ? s.stringValue : fallback;
   }
 

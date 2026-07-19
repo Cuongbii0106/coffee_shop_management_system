@@ -4,8 +4,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/auth_provider.dart';
 
-enum UserRole { customer, staff }
-
+/// Public Customer registration screen (UC01).
+/// Only creates Customer accounts — no Staff/Admin option.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -22,7 +22,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  UserRole _selectedRole = UserRole.customer;
 
   @override
   void dispose() {
@@ -34,12 +33,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  String get _infoBoxText {
-    return _selectedRole == UserRole.customer
-        ? 'As a customer you can browse our menu, place orders, and track deliveries.'
-        : 'As staff you can manage orders, products, inventory, and daily operations.';
-  }
-
   void _togglePasswordVisibility() {
     setState(() {
       _obscurePassword = !_obscurePassword;
@@ -49,12 +42,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void _toggleConfirmPasswordVisibility() {
     setState(() {
       _obscureConfirmPassword = !_obscureConfirmPassword;
-    });
-  }
-
-  void _onRoleChanged(UserRole role) {
-    setState(() {
-      _selectedRole = role;
     });
   }
 
@@ -129,7 +116,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    final roleStr = _selectedRole == UserRole.customer ? 'customer' : 'staff';
+    debugPrint('[REGISTER_CUSTOMER_START]');
     final authProvider = context.read<AuthProvider>();
 
     final success = await authProvider.register(
@@ -137,11 +124,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       email: email,
       phone: phone,
       password: password,
-      role: roleStr,
     );
 
     if (mounted) {
       if (success) {
+        debugPrint('[REGISTER_CUSTOMER_DONE]');
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Account created successfully! Please log in.'),
@@ -178,11 +165,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 20),
               _buildHeader(),
               const SizedBox(height: 28),
-              _buildRoleSelector(),
-              const SizedBox(height: 24),
               _buildForm(),
-              const SizedBox(height: 20),
-              _buildInfoBox(),
               const SizedBox(height: 24),
               _buildCreateButton(),
               const SizedBox(height: 20),
@@ -225,122 +208,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Create Account', style: AppTextStyles.pageTitle),
+            Text('Create Customer Account', style: AppTextStyles.pageTitle),
             const SizedBox(height: 4),
             Text('Join BrewMate today', style: AppTextStyles.subtitle),
           ],
         ),
       ],
-    );
-  }
-
-  Widget _buildRoleSelector() {
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: AppColors.muted,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => _onRoleChanged(UserRole.customer),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: _selectedRole == UserRole.customer
-                      ? AppColors.primary
-                      : AppColors.muted,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: _selectedRole == UserRole.customer
-                      ? [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '☕',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: _selectedRole == UserRole.customer
-                            ? AppColors.white
-                            : AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Customer',
-                      style: AppTextStyles.labelMedium.copyWith(
-                        color: _selectedRole == UserRole.customer
-                            ? AppColors.white
-                            : AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => _onRoleChanged(UserRole.staff),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: _selectedRole == UserRole.staff
-                      ? AppColors.primary
-                      : AppColors.muted,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: _selectedRole == UserRole.staff
-                      ? [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '👤',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: _selectedRole == UserRole.staff
-                            ? AppColors.white
-                            : AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Staff',
-                      style: AppTextStyles.labelMedium.copyWith(
-                        color: _selectedRole == UserRole.staff
-                            ? AppColors.white
-                            : AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -457,45 +330,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             vertical: 18,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildInfoBox() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.input.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.accent.withValues(alpha: 0.3),
-          width: 1,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.info_outline, color: AppColors.accent, size: 16),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              _infoBoxText,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textMuted,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

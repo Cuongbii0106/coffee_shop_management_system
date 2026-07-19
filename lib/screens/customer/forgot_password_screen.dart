@@ -46,6 +46,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
 
     try {
+      debugPrint('[FORGOT_REQUEST_START] email=$input');
       final customer = await _authService.findAccountForReset(input);
 
       if (!mounted) return;
@@ -74,39 +75,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
       setState(() => _isLoading = false);
 
-      // Show demo OTP in debug mode
-      if (kDebugMode) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppColors.card,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: const Text('🔧 Demo OTP'),
-            content: Text(
-              'OTP code: $rawOtp\n\nThis dialog only appears in debug mode.\nIn production, the OTP would be sent via email/SMS.',
-              style: AppTextStyles.bodyMedium,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
-      }
+      debugPrint('[FORGOT_REQUEST_DONE] customerId=${customer.id}');
+      debugPrint('[FORGOT_NAVIGATE_OTP]');
 
-      // Navigate to OTP screen
+      // Navigate to OTP screen — OTP debug dialog is shown THERE, not here
       if (mounted) {
         Navigator.pushNamed(
           context,
           '/enter-otp',
-          arguments: {'customerId': customer.id, 'destination': customer.email},
+          arguments: {
+            'customerId': customer.id,
+            'destination': customer.email,
+            'rawOtp': kDebugMode ? rawOtp : null,
+          },
         );
       }
-    } catch (e) {
+    } catch (error, stackTrace) {
+      debugPrint('[FORGOT_PASSWORD_ERROR] $error');
+      debugPrint('[FORGOT_PASSWORD_STACK] $stackTrace');
       if (mounted) {
         setState(() {
           _isLoading = false;

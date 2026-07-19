@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'database_tables.dart';
@@ -11,17 +12,17 @@ class AppDatabase {
   AppDatabase._internal();
 
   static final AppDatabase instance = AppDatabase._internal();
-  static Database? _database;
+  static Future<Database>? _databaseFuture;
 
   /// The current schema version. Increment when changing tables.
   static const int _version = 7;
 
   // ── Initialization ─────────────────────────────────────────────────────
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
-    _database = await _init();
-    return _database!;
+  /// Single shared future — prevents multiple concurrent openDatabase calls.
+  Future<Database> get database {
+    _databaseFuture ??= _init();
+    return _databaseFuture!;
   }
 
   /// Shorthand alias — same as [database].
@@ -30,14 +31,85 @@ class AppDatabase {
   Future<Database> _init() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, 'brewmate.db');
+    debugPrint('[DB_INIT_START] path=$path');
 
-    return await openDatabase(
-      path,
-      version: _version,
-      onCreate: _onCreate,
-      onUpgrade: _onUpgrade,
-      onConfigure: _onConfigure,
+    Database database;
+    try {
+      database = await openDatabase(
+        path,
+        version: _version,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+        onConfigure: _onConfigure,
+      );
+    } catch (e, stack) {
+      debugPrint('[DB_INIT_ERROR] $e');
+      debugPrint('[DB_INIT_STACK] $stack');
+      _databaseFuture = null; // allow retry
+      rethrow;
+    }
+
+    debugPrint('[DB_INIT_DONE] version=${await database.getVersion()}');
+
+    // Validate schema — must throw if critical tables are missing.
+    await _validateSchema(database);
+
+    // Idempotent demo-account seeding — failure here is non-fatal.
+    try {
+      await DatabaseSeeder.ensureDemoAccounts(database);
+    } catch (e, stack) {
+      debugPrint('[DB_SEED_ERROR] $e');
+      debugPrint('[DB_SEED_STACK] $stack');
+    }
+
+    return database;
+  }
+
+  Future<void> _validateSchema(Database db) async {
+    final required = [
+      'customers',
+      'employees',
+      'roles',
+      'products',
+      'categories',
+      'orders',
+      'order_items',
+    ];
+    for (final table in required) {
+      final exists = Sqflite.firstIntValue(
+        await db.rawQuery(
+          "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?",
+          [table],
+        ),
+      );
+      if (exists == null || exists == 0) {
+        _databaseFuture = null;
+        throw Exception('Required table missing: $table');
+      }
+    }
+    // Idempotent: add missing columns using PRAGMA table_info (not try/catch)
+    final columns = await db.rawQuery('PRAGMA table_info(orders)');
+    final columnNames = columns.map((c) => c['name'] as String).toSet();
+    debugPrint('[ORDERS_SCHEMA] $columnNames');
+
+    if (!columnNames.contains('processed_by_employee_id')) {
+      await db.execute(
+        'ALTER TABLE orders ADD COLUMN processed_by_employee_id INTEGER REFERENCES employees(id) ON DELETE SET NULL',
+      );
+      debugPrint('[DB_REPAIR] added processed_by_employee_id');
+    }
+    if (!columnNames.contains('updated_at')) {
+      await db.execute('ALTER TABLE orders ADD COLUMN updated_at TEXT');
+      debugPrint('[DB_REPAIR] added updated_at');
+    }
+
+    // Ensure index exists
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_orders_processed_by ON orders(processed_by_employee_id)',
     );
+
+    final integrity = await db.rawQuery('PRAGMA integrity_check');
+    debugPrint('[DB_INTEGRITY] ${integrity.first.values.first}');
   }
 
   /// Enable foreign keys on every connection.
@@ -58,10 +130,11 @@ class AppDatabase {
       await db.execute(idx);
     }
     await DatabaseSeeder.seed(db);
-    // Ensure all products have at least one size
+    // Add Standard size only for products without any sizes
     await db.rawInsert('''
       INSERT OR IGNORE INTO product_sizes (product_id, name, extra_price)
-      SELECT id, 'Standard', 0 FROM products
+      SELECT p.id, 'Standard', 0 FROM products p
+      WHERE NOT EXISTS (SELECT 1 FROM product_sizes ps WHERE ps.product_id = p.id)
     ''');
   }
 

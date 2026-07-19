@@ -27,7 +27,9 @@ class _AuthMatrixScreenState extends State<AuthMatrixScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final perms = FixedRolePermissions.forRole(_selectedRole.toLowerCase());
+    final allowed = FixedRolePermissions.forRole(_selectedRole.toLowerCase());
+    final allPerms = FixedRolePermissions.allKnownPermissions;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -35,12 +37,13 @@ class _AuthMatrixScreenState extends State<AuthMatrixScreen> {
       ),
       body: Column(
         children: [
+          // ── Role chips ──────────────────────────────────────────────
           SizedBox(
             height: 50,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              children: ['Customer', 'Staff', 'Manager', 'Admin']
+              children: ['Customer', 'Staff', 'Admin']
                   .map(
                     (r) => Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -60,31 +63,56 @@ class _AuthMatrixScreenState extends State<AuthMatrixScreen> {
                   .toList(),
             ),
           ),
+
+          // ── Banner ──────────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(
-              'Permissions are fixed by application policy and cannot be modified here.',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textMuted,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
               ),
-              textAlign: TextAlign.center,
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, color: AppColors.primary, size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Permissions are predefined in this version. Dynamic role configuration is not yet available.',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
+
+          // ── Permission list ─────────────────────────────────────────
           Expanded(
-            child: ListView(
+            child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                ...perms.map(
-                  (p) => ListTile(
-                    leading: const Icon(
-                      Icons.check_circle,
-                      color: AppColors.success,
-                      size: 22,
-                    ),
-                    title: Text(p, style: AppTextStyles.labelMedium),
+              itemCount: allPerms.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, i) {
+                final perm = allPerms[i];
+                final isAllowed = allowed.contains(perm);
+                return ListTile(
+                  leading: Icon(
+                    isAllowed ? Icons.check_circle : Icons.cancel,
+                    color: isAllowed ? AppColors.success : Colors.grey,
+                    size: 22,
                   ),
-                ),
-              ],
+                  title: Text(
+                    perm,
+                    style: AppTextStyles.labelMedium.copyWith(
+                      color: isAllowed ? AppColors.text : AppColors.textMuted,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],

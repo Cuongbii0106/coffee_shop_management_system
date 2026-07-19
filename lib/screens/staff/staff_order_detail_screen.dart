@@ -103,10 +103,52 @@ class _StaffOrderDetailScreenState extends State<StaffOrderDetailScreen> {
     final p = context.watch<StaffOrderProvider>();
     final o = p.selectedOrder;
 
-    if (p.isLoading || o == null) {
+    if (p.isLoading && o == null) {
       return Scaffold(
         backgroundColor: AppColors.background,
         body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (p.error != null && o == null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(title: const Text('Order Detail')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.error_outline,
+                size: 48,
+                color: AppColors.destructive,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                p.error!,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.destructive,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => p.loadOrderDetail(_orderId!),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                ),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (o == null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(title: const Text('Order Detail')),
+        body: const Center(child: Text('Order not found.')),
       );
     }
 

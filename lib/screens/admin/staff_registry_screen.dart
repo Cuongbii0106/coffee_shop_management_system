@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -28,6 +29,17 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
     super.dispose();
   }
 
+  String _capitalize(String s) {
+    if (s.isEmpty) return s;
+    return s[0].toUpperCase() + s.substring(1);
+  }
+
+  /// Only 'staff' and 'admin' are supported roles in this release.
+  bool _isSupportedRole(String? roleName) {
+    final rn = (roleName ?? '').trim().toLowerCase();
+    return rn == 'staff' || rn == 'admin';
+  }
+
   Color _sc(String s) {
     switch (s) {
       case 'active':
@@ -50,8 +62,20 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
     final phoneCtrl = TextEditingController(text: existing?['phone'] ?? '');
     final passCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
-    int roleId = existing?['role_id'] as int? ?? 1;
+
+    // Load assignable roles from provider (only Staff while UC30 is Partial)
+    final availableRoles = context.read<AdminStaffProvider>().availableRoles;
+    // Default: existing supported role, or fallback to Staff for legacy repair
+    final existingRole = existing?['role_name'] as String?;
+    final defaultRole = (existingRole != null && _isSupportedRole(existingRole))
+        ? existingRole
+        : (availableRoles.isNotEmpty
+              ? availableRoles.first['name'] as String
+              : 'staff');
+    String selectedRole = defaultRole;
+
     final formKey = GlobalKey<FormState>();
+    bool isSubmitting = false;
 
     showModalBottomSheet(
       context: context,
@@ -82,10 +106,57 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  // ── Error banner ──────────────────────────────────────
+                  Builder(
+                    builder: (ctx) {
+                      final p = ctx.watch<AdminStaffProvider>();
+                      if (p.errorMessage == null)
+                        return const SizedBox.shrink();
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          border: Border.all(color: Colors.red.shade300),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              color: Colors.red.shade700,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                p.errorField == 'general'
+                                    ? p.errorMessage!
+                                    : 'Please correct the highlighted field.',
+                                style: TextStyle(
+                                  color: Colors.red.shade800,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                   _f(
                     'Full Name',
                     nameCtrl,
+                    errorTextBuilder: (ctx) =>
+                        ctx.watch<AdminStaffProvider>().errorField == 'name'
+                        ? ctx.watch<AdminStaffProvider>().errorMessage
+                        : null,
+                    onChanged: (v) => ctx
+                        .read<AdminStaffProvider>()
+                        .clearCreateError(field: 'name'),
                     validator: (v) =>
                         v?.trim().isEmpty == true ? 'Required' : null,
                   ),
@@ -94,6 +165,14 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
                     _f(
                       'Employee Code',
                       codeCtrl,
+                      errorTextBuilder: (ctx) =>
+                          ctx.watch<AdminStaffProvider>().errorField ==
+                              'employeeCode'
+                          ? ctx.watch<AdminStaffProvider>().errorMessage
+                          : null,
+                      onChanged: (v) => ctx
+                          .read<AdminStaffProvider>()
+                          .clearCreateError(field: 'employeeCode'),
                       validator: (v) =>
                           v?.trim().isEmpty == true ? 'Required' : null,
                     ),
@@ -102,6 +181,13 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
                     'Email',
                     emailCtrl,
                     kt: TextInputType.emailAddress,
+                    errorTextBuilder: (ctx) =>
+                        ctx.watch<AdminStaffProvider>().errorField == 'email'
+                        ? ctx.watch<AdminStaffProvider>().errorMessage
+                        : null,
+                    onChanged: (v) => ctx
+                        .read<AdminStaffProvider>()
+                        .clearCreateError(field: 'email'),
                     validator: (v) {
                       final t = v?.trim();
                       if (t == null || t.isEmpty) return 'Required';
@@ -117,6 +203,13 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
                     'Phone',
                     phoneCtrl,
                     kt: TextInputType.phone,
+                    errorTextBuilder: (ctx) =>
+                        ctx.watch<AdminStaffProvider>().errorField == 'phone'
+                        ? ctx.watch<AdminStaffProvider>().errorMessage
+                        : null,
+                    onChanged: (v) => ctx
+                        .read<AdminStaffProvider>()
+                        .clearCreateError(field: 'phone'),
                     validator: (v) {
                       final t = v?.trim();
                       if (t == null || t.isEmpty) return 'Required';
@@ -126,26 +219,59 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    value: roleId,
-                    decoration: const InputDecoration(
-                      labelText: 'Role',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 1, child: Text('Staff')),
-                      DropdownMenuItem(value: 2, child: Text('Manager')),
-                    ],
-                    onChanged: (v) => setS(() => roleId = v ?? 1),
+                  Builder(
+                    builder: (ctx) {
+                      final p = ctx.watch<AdminStaffProvider>();
+                      return DropdownButtonFormField<String>(
+                        value:
+                            availableRoles.any((r) => r['name'] == selectedRole)
+                            ? selectedRole
+                            : null,
+                        decoration: InputDecoration(
+                          labelText: 'Role',
+                          border: const OutlineInputBorder(),
+                          errorText: p.errorField == 'role'
+                              ? p.errorMessage
+                              : null,
+                        ),
+                        items: availableRoles
+                            .map(
+                              (r) => DropdownMenuItem(
+                                value: r['name'] as String,
+                                child: Text(_capitalize(r['name'] as String)),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: isSubmitting
+                            ? null
+                            : (v) {
+                                setS(() => selectedRole = v ?? 'staff');
+                                ctx.read<AdminStaffProvider>().clearCreateError(
+                                  field: 'role',
+                                );
+                              },
+                      );
+                    },
                   ),
                   if (existing == null) ...[
                     const SizedBox(height: 12),
-                    _f(
-                      'Password',
-                      passCtrl,
-                      obscure: true,
-                      validator: (v) =>
-                          (v ?? '').length < 8 ? 'Min 8 characters' : null,
+                    Builder(
+                      builder: (ctx) {
+                        final p = ctx.watch<AdminStaffProvider>();
+                        return _f(
+                          'Password',
+                          passCtrl,
+                          obscure: true,
+                          errorTextBuilder: (ctx2) => p.errorField == 'password'
+                              ? p.errorMessage
+                              : null,
+                          onChanged: (v) => ctx
+                              .read<AdminStaffProvider>()
+                              .clearCreateError(field: 'password'),
+                          validator: (v) =>
+                              (v ?? '').length < 6 ? 'Min 6 characters' : null,
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                     _f(
@@ -157,66 +283,74 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: ctx.watch<AdminStaffProvider>().isSaving
-                          ? null
-                          : () async {
-                              if (!formKey.currentState!.validate()) return;
-                              final p = ctx.read<AdminStaffProvider>();
-                              bool ok;
-                              if (existing != null) {
-                                ok = await p.update(
-                                  id: existing['id'] as int,
-                                  name: nameCtrl.text.trim(),
-                                  email: emailCtrl.text.trim(),
-                                  phone: phoneCtrl.text.trim(),
-                                  roleId: roleId,
-                                );
-                              } else {
-                                final id = await p.create(
-                                  name: nameCtrl.text.trim(),
-                                  code: codeCtrl.text.trim(),
-                                  email: emailCtrl.text.trim(),
-                                  phone: phoneCtrl.text.trim(),
-                                  roleId: roleId,
-                                  password: passCtrl.text,
-                                );
-                                ok = id != null;
-                              }
-                              if (ctx.mounted) {
-                                if (ok) {
-                                  Navigator.pop(ctx);
-                                } else {
-                                  ScaffoldMessenger.of(ctx).showSnackBar(
-                                    SnackBar(
-                                      content: Text(p.error ?? 'Failed.'),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        disabledBackgroundColor: AppColors.primary.withValues(
-                          alpha: 0.6,
+                  Builder(
+                    builder: (ctx) {
+                      final p = ctx.watch<AdminStaffProvider>();
+                      return SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: ElevatedButton(
+                          onPressed: isSubmitting || p.isSaving
+                              ? null
+                              : () async {
+                                  if (!formKey.currentState!.validate()) return;
+
+                                  setS(() => isSubmitting = true);
+                                  bool ok;
+                                  if (existing != null) {
+                                    ok = await p.update(
+                                      id: existing['id'] as int,
+                                      name: nameCtrl.text.trim(),
+                                      email: emailCtrl.text.trim(),
+                                      phone: phoneCtrl.text.trim(),
+                                      roleName: selectedRole,
+                                    );
+                                  } else {
+                                    final id = await p.create(
+                                      name: nameCtrl.text.trim(),
+                                      code: codeCtrl.text.trim(),
+                                      email: emailCtrl.text.trim(),
+                                      phone: phoneCtrl.text.trim(),
+                                      roleName: selectedRole,
+                                      password: passCtrl.text,
+                                    );
+                                    ok = id != null;
+                                  }
+                                  setS(() => isSubmitting = false);
+
+                                  if (!ctx.mounted) return;
+                                  if (ok) {
+                                    Navigator.pop(ctx); // close form
+                                    if (existing == null) {
+                                      _showCredentialsDialog(
+                                        code: codeCtrl.text.trim(),
+                                        email: emailCtrl.text.trim(),
+                                        password: passCtrl.text,
+                                        role: _capitalize(selectedRole),
+                                      );
+                                    }
+                                  }
+                                  // On error: form stays open, errors shown via provider
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            disabledBackgroundColor: AppColors.primary
+                                .withValues(alpha: 0.6),
+                          ),
+                          child: (isSubmitting || p.isSaving)
+                              ? const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.white,
+                                )
+                              : Text(
+                                  existing != null ? 'Update' : 'Create',
+                                  style: AppTextStyles.button.copyWith(
+                                    color: AppColors.white,
+                                  ),
+                                ),
                         ),
-                      ),
-                      child: ctx.watch<AdminStaffProvider>().isSaving
-                          ? const CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.white,
-                            )
-                          : Text(
-                              existing != null ? 'Update' : 'Create',
-                              style: AppTextStyles.button.copyWith(
-                                color: AppColors.white,
-                              ),
-                            ),
-                    ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -232,17 +366,146 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
     TextEditingController ctrl, {
     TextInputType? kt,
     String? Function(String?)? validator,
+    String? Function(BuildContext)? errorTextBuilder,
+    ValueChanged<String>? onChanged,
     bool obscure = false,
   }) {
-    return TextFormField(
-      controller: ctrl,
-      obscureText: obscure,
-      keyboardType: kt,
-      validator: validator,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
+    return Builder(
+      builder: (ctx) {
+        final serverError = errorTextBuilder?.call(ctx);
+        return TextFormField(
+          controller: ctrl,
+          obscureText: obscure,
+          keyboardType: kt,
+          validator: validator,
+          onChanged: onChanged != null ? (v) => onChanged(v) : null,
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+            errorText: serverError,
+          ),
+        );
+      },
+    );
+  }
+
+  /// UC31: Display initial credentials exactly once after staff creation.
+  void _showCredentialsDialog({
+    required String code,
+    required String email,
+    required String password,
+    required String role,
+  }) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(Icons.check_circle, color: AppColors.success, size: 28),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Staff Account Created',
+                style: AppTextStyles.sectionTitle.copyWith(fontSize: 18),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Initial login credentials:', style: AppTextStyles.bodyMedium),
+            const SizedBox(height: 16),
+            _credRow('Employee Code', code),
+            const SizedBox(height: 8),
+            _credRow('Login Email', email),
+            const SizedBox(height: 8),
+            _credRow('Initial Password', password),
+            const SizedBox(height: 8),
+            _credRow('Assigned Role', role),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.destructive.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.warning_amber,
+                    color: AppColors.destructive,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Copy these credentials now. The password will not be shown again.',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.destructive,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Done'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Clipboard.setData(
+                ClipboardData(
+                  text:
+                      'Employee Code: $code\nEmail: $email\nPassword: $password\nRole: $role',
+                ),
+              );
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Credentials copied to clipboard'),
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: AppColors.success,
+                ),
+              );
+            },
+            icon: const Icon(Icons.copy, size: 18),
+            label: const Text('Copy'),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _credRow(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 120,
+          child: Text(
+            label,
+            style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: AppTextStyles.labelMedium.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -351,6 +614,7 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
                   value: p.filter,
                   items: const [
                     DropdownMenuItem(value: 'all', child: Text('All')),
+                    DropdownMenuItem(value: 'staff', child: Text('Staff')),
                     DropdownMenuItem(value: 'active', child: Text('Active')),
                     DropdownMenuItem(value: 'locked', child: Text('Locked')),
                     DropdownMenuItem(
@@ -404,11 +668,42 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            subtitle: Text(
-                              '${e['role_name']} · ${e['email']}',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.textMuted,
-                              ),
+                            subtitle: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    '${e['role_name']} · ${e['email']}',
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color: AppColors.textMuted,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (!_isSupportedRole(
+                                  e['role_name'] as String?,
+                                ))
+                                  Container(
+                                    margin: const EdgeInsets.only(left: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.destructive.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      'Unsupported role',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.destructive,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -492,11 +787,16 @@ class _StaffRegistryScreenState extends State<StaffRegistryScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showForm(),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          debugPrint('[ADD_STAFF_TAP]');
+          debugPrint('[STAFF_CREATE_FORM_OPEN]');
+          _showForm();
+        },
         backgroundColor: AppColors.primary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: const Icon(Icons.add, color: Colors.white),
+        icon: const Icon(Icons.person_add, color: Colors.white),
+        label: const Text('Add Staff', style: TextStyle(color: Colors.white)),
       ),
     );
   }

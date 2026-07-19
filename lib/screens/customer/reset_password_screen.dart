@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../data/repositories/auth_repository.dart';
 import '../../services/auth_service.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
@@ -15,22 +16,86 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final TextEditingController _confirmPasswordController =
       TextEditingController();
   final AuthService _authService = AuthService();
+  final AuthRepository _authRepo = AuthRepository();
   bool _showNewPassword = false;
   bool _showConfirmPassword = false;
   bool _isLoading = false;
+  bool _accessValidated = false;
+  bool _accessDenied = false;
   String? _errorMessage;
   int? _customerId;
+  int? _otpId;
+  String? _resetToken;
 
   bool get _hasMinLength => _newPasswordController.text.length >= 8;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _validateAccess());
+  }
+
+  Future<void> _validateAccess() async {
+    try {
       final args = ModalRoute.of(context)?.settings.arguments;
-      if (args is int) {
-        setState(() => _customerId = args);
+      debugPrint('[RESET_SCREEN_ARGS] type=${args.runtimeType}');
+
+      if (args is Map) {
+        final cid = args['customerId'] as int?;
+        final oid = args['otpId'] as int?;
+        final token = args['resetToken'] as String?;
+        debugPrint(
+          '[RESET_SCREEN_ARGS] customerId=$cid otpId=$oid tokenPresent=${token != null}',
+        );
+
+        if (cid == null || oid == null || token == null) {
+          debugPrint('[RESET_ACCESS_DENIED] reason=missing_args');
+          _denyAccess('Invalid access. Please use the Forgot Password flow.');
+          return;
+        }
+
+        debugPrint('[RESET_ACCESS_VALIDATE_START]');
+        final validatedCid = await _authRepo.validateResetToken(
+          customerId: cid,
+          otpId: oid,
+          resetToken: token,
+        );
+        debugPrint(
+          '[RESET_ACCESS_VALIDATE_DONE] valid=${validatedCid != null}',
+        );
+
+        if (validatedCid == null) {
+          debugPrint('[RESET_ACCESS_DENIED] reason=invalid_token');
+          _denyAccess(
+            'Invalid or expired reset session. Please request a new OTP.',
+          );
+          return;
+        }
+
+        if (mounted) {
+          setState(() {
+            _customerId = validatedCid;
+            _otpId = oid;
+            _resetToken = token;
+            _accessValidated = true;
+          });
+        }
+      } else {
+        debugPrint('[RESET_ACCESS_DENIED] reason=args_not_map');
+        _denyAccess('Invalid access. Please use the Forgot Password flow.');
       }
+    } catch (error, stackTrace) {
+      debugPrint('[RESET_ACCESS_ERROR] $error');
+      debugPrint('[RESET_ACCESS_STACK] $stackTrace');
+      _denyAccess('Something went wrong. Please try again.');
+    }
+  }
+
+  void _denyAccess(String message) {
+    if (!mounted) return;
+    setState(() {
+      _accessDenied = true;
+      _errorMessage = message;
     });
   }
 
@@ -66,12 +131,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       setState(() => _errorMessage = 'Passwords do not match.');
       return;
     }
-    if (_customerId == null) {
+    if (_customerId == null || _otpId == null || _resetToken == null) {
       setState(
         () => _errorMessage = 'Session error. Please restart the reset flow.',
       );
       return;
     }
+    if (_isLoading) return; // double-tap guard
 
     setState(() {
       _isLoading = true;
@@ -79,6 +145,23 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     });
 
     try {
+      // Re-validate token before reset (ensures single-use)
+      final validCid = await _authRepo.validateResetToken(
+        customerId: _customerId!,
+        otpId: _otpId!,
+        resetToken: _resetToken!,
+      );
+
+      if (!mounted) return;
+
+      if (validCid == null) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Reset session expired. Please request a new OTP.';
+        });
+        return;
+      }
+
       await _authService.resetPassword(
         customerId: _customerId!,
         newPassword: newPass,
@@ -86,9 +169,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
       if (!mounted) return;
 
+      // Invalidate all OTPs for this customer so reset token can't be reused
+      await _authRepo.invalidateAllOtps(_customerId!, 'reset_password');
+
       setState(() => _isLoading = false);
+      _newPasswordController.clear();
+      _confirmPasswordController.clear();
       _showSuccessDialog();
-    } catch (e) {
+    } catch (error, stackTrace) {
+      debugPrint('[RESET_PASSWORD_ERROR] $error');
+      debugPrint('[RESET_PASSWORD_STACK] $stackTrace');
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -147,11 +237,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 height: 52,
                 child: ElevatedButton(
                   onPressed: () {
-                    Navigator.pushNamedAndRemoveUntil(
+                    // Navigate to root (AuthGate) — NOT /login.
+                    // AuthGate checks session → not logged in → shows LoginScreen.
+                    // After login, AuthGate rebuilds → CustomerHomeScreen.
+                    Navigator.of(
                       context,
-                      '/login',
-                      (route) => false,
-                    );
+                    ).pushNamedAndRemoveUntil('/', (route) => false);
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -178,24 +269,84 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Guard: must have customerId from OTP verification
-    if (_customerId == null) {
-      // Route was opened directly — block access
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Invalid access. Please use the Forgot Password flow.',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-          Navigator.pushReplacementNamed(context, '/login');
-        }
-      });
+    // ── Still validating access token ────────────────────────────────
+    if (!_accessValidated && !_accessDenied) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
 
+    // ── Access denied — show error with back button ──────────────────
+    if (_accessDenied) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: AppColors.destructive.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.lock_outline,
+                      color: AppColors.destructive,
+                      size: 40,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Access Denied',
+                    style: AppTextStyles.sectionTitle.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _errorMessage ?? 'Invalid access.',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: 240,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pushReplacementNamed(
+                          context,
+                          '/forgot-password',
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text('Back to Forgot Password'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // ── Access validated — show reset form ───────────────────────────
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(

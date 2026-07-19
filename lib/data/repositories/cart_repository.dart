@@ -46,8 +46,11 @@ class CartRepository {
 
   // ── Cart Items by Customer ─────────────────────────────────────────────
 
-  Future<List<CartItemModel>> getCartItems(int customerId) async {
-    final db = await _db.db;
+  Future<List<CartItemModel>> getCartItems(
+    int customerId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await _db.db;
     final rows = await db.rawQuery(
       '''
       SELECT ci.* FROM cart_items ci
@@ -60,8 +63,11 @@ class CartRepository {
     return rows.map((r) => CartItemModel.fromMap(r)).toList();
   }
 
-  Future<List<CartItemDetailModel>> getCartItemDetails(int customerId) async {
-    final db = await _db.db;
+  Future<List<CartItemDetailModel>> getCartItemDetails(
+    int customerId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await _db.db;
     // Join cart_items + products + categories for availability check
     final rows = await db.rawQuery(
       '''

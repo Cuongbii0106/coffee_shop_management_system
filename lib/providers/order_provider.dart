@@ -42,13 +42,28 @@ class OrderProvider extends ChangeNotifier {
     _isLoadingHistory = true;
     _errorMessage = null;
     notifyListeners();
+
+    // Resolve the actual status filter to pass to repository:
+    // - Explicit null → use _selectedFilter (but 'all' means no filter)
+    // - Non-null → use as-is
+    final effectiveStatus = status ?? _selectedFilter;
+    final repoStatus = (effectiveStatus == 'all') ? null : effectiveStatus;
+
+    debugPrint(
+      '[ORDER_HISTORY_LOAD] customerId=$_customerId filter=$effectiveStatus repoStatus=$repoStatus',
+    );
+
     try {
       _orders = await _orderRepo.getOrdersByCustomer(
         _customerId!,
-        status: status ?? _selectedFilter,
+        status: repoStatus,
       );
-    } catch (e) {
+      debugPrint('[ORDER_HISTORY_LOAD_DONE] count=${_orders.length}');
+    } catch (error, stackTrace) {
+      debugPrint('[ORDER_HISTORY_ERROR] $error');
+      debugPrint('[ORDER_HISTORY_STACK] $stackTrace');
       _errorMessage = 'Failed to load orders.';
+      _orders = [];
     } finally {
       _isLoadingHistory = false;
       notifyListeners();
@@ -56,8 +71,10 @@ class OrderProvider extends ChangeNotifier {
   }
 
   void setFilter(String filter) {
-    _selectedFilter = filter;
-    loadOrderHistory(status: filter == 'all' ? null : filter);
+    final normalized = filter.trim().toLowerCase();
+    debugPrint('[ORDER_HISTORY_FILTER] $normalized');
+    _selectedFilter = normalized;
+    loadOrderHistory(status: normalized == 'all' ? null : normalized);
   }
 
   // ── Detail ─────────────────────────────────────────────────────────────

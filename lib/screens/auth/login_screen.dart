@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -15,6 +16,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _loginInProgress = false;
 
   @override
   void dispose() {
@@ -24,8 +26,13 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _onLogin() async {
+    // ── Double-tap guard ─────────────────────────────────────────────
+    if (_loginInProgress) return;
+
     final email = _emailController.text.trim();
     final password = _passwordController.text;
+
+    debugPrint('[LOGIN_START] identifier=$email');
 
     if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -37,11 +44,25 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    final authProvider = context.read<AuthProvider>();
-    final success = await authProvider.login(email: email, password: password);
+    _loginInProgress = true;
 
-    if (mounted) {
+    try {
+      final authProvider = context.read<AuthProvider>();
+      final success = await authProvider.login(
+        email: email,
+        password: password,
+      );
+
+      debugPrint('[LOGIN_PROVIDER_RESULT] success=$success');
+
+      if (!mounted) return;
+
       if (success) {
+        final account = authProvider.currentUser;
+        debugPrint(
+          '[LOGIN_ACCOUNT] type=${authProvider.accountType} role=${authProvider.currentRole} customerId=${account?.id}',
+        );
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Login successful!'),
@@ -49,7 +70,12 @@ class _LoginScreenState extends State<LoginScreen> {
             backgroundColor: AppColors.primary,
           ),
         );
-        Navigator.of(context).popUntil((route) => route.isFirst);
+
+        // Navigate to root (AuthGate) — AuthGate watches AuthProvider
+        // and will show the correct screen based on role.
+        debugPrint('[LOGIN_NAVIGATE_START] route=/');
+        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+        debugPrint('[LOGIN_NAVIGATE_DONE]');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -58,6 +84,13 @@ class _LoginScreenState extends State<LoginScreen> {
             backgroundColor: Colors.redAccent,
           ),
         );
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[LOGIN_NAVIGATE_ERROR] $error');
+      debugPrint('[LOGIN_NAVIGATE_STACK] $stackTrace');
+    } finally {
+      if (mounted) {
+        _loginInProgress = false;
       }
     }
   }
@@ -279,7 +312,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildLoginButton() {
-    final isLoading = context.watch<AuthProvider>().isLoading;
+    final isLoading =
+        context.watch<AuthProvider>().isLoading || _loginInProgress;
     return SizedBox(
       height: 52,
       child: ElevatedButton(

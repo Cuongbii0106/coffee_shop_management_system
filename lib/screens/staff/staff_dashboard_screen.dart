@@ -16,11 +16,17 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    final auth = context.read<AuthProvider>();
-    final eid = auth.currentEmployee?.id;
-    if (eid != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      final eid = auth.currentEmployee?.id;
+      if (eid == null) {
+        debugPrint('[STAFF_DASHBOARD_INIT_ERROR] employee=null');
+        return;
+      }
+      debugPrint('[STAFF_DASHBOARD_INIT] employeeId=$eid');
       context.read<StaffOrderProvider>().initForEmployee(eid);
-    }
+    });
   }
 
   @override
@@ -195,12 +201,22 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
 
   Widget _orderTile(Map<String, dynamic> o) {
     final sc = _statusColor(o['order_status'] as String? ?? '');
+    final orderId = (o['id'] as num?)?.toInt();
     return GestureDetector(
-      onTap: () => Navigator.pushNamed(
-        context,
-        '/staff/order-detail',
-        arguments: o['id'] as int,
-      ),
+      onTap: () {
+        debugPrint('[STAFF_RECENT_TAP] keys=${o.keys}');
+        debugPrint('[STAFF_RECENT_ORDER_ID] id=$orderId');
+        if (orderId == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Invalid order data.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+        Navigator.pushNamed(context, '/staff/order-detail', arguments: orderId);
+      },
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),

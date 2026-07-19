@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../data/models/cart_item_detail_model.dart';
 import '../data/models/customer_address_model.dart';
@@ -48,28 +50,104 @@ class CheckoutProvider extends ChangeNotifier {
       _cartItems.every((i) => i.isAvailable);
 
   Future<void> initialize(int customerId) async {
+    if (_isLoading) {
+      debugPrint('[CHECKOUT_INIT] Already loading, skipping duplicate call');
+      return;
+    }
+
+    debugPrint('[CHECKOUT_INIT_START]');
+    debugPrint('[CHECKOUT_CUSTOMER_ID] id=$customerId');
+
     _customerId = customerId;
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
+
     try {
-      final fee = await _settingsRepo.getInt('delivery_fee', fallback: 15000);
+      // ── Step 1: Load delivery fee ──────────────────────────────────
+      debugPrint('[CHECKOUT_SETTINGS_START]');
+      final fee = await _settingsRepo
+          .getInt('delivery_fee', fallback: 15000)
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => throw TimeoutException(
+              '[CHECKOUT_SETTINGS_TIMEOUT] Loading delivery fee timed out',
+            ),
+          );
       _deliveryFeeAmount = fee ?? 15000;
-      _cartItems = await _cartRepo.getCartItemDetails(customerId);
-      _addresses = await _addressRepo.getByCustomerId(customerId);
-      _subtotal = await _cartRepo.getCartSubtotal(customerId);
-      // Select default or first
+      debugPrint('[CHECKOUT_SETTINGS_DONE] deliveryFee=$_deliveryFeeAmount');
+
+      // ── Step 2: Load cart items ────────────────────────────────────
+      debugPrint('[CHECKOUT_CART_START] customerId=$customerId');
+      _cartItems = await _cartRepo
+          .getCartItemDetails(customerId)
+          .timeout(
+            const Duration(seconds: 15),
+            onTimeout: () => throw TimeoutException(
+              '[CHECKOUT_CART_TIMEOUT] Loading cart items timed out',
+            ),
+          );
+      debugPrint('[CHECKOUT_CART_DONE] itemCount=${_cartItems.length}');
+
+      // ── Step 3: Load addresses ─────────────────────────────────────
+      debugPrint('[CHECKOUT_ADDRESS_START] customerId=$customerId');
+      _addresses = await _addressRepo
+          .getByCustomerId(customerId)
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => throw TimeoutException(
+              '[CHECKOUT_ADDRESS_TIMEOUT] Loading addresses timed out',
+            ),
+          );
+      debugPrint('[CHECKOUT_ADDRESS_DONE] addressCount=${_addresses.length}');
+
+      // ── Step 4: Load subtotal ──────────────────────────────────────
+      debugPrint('[CHECKOUT_SUBTOTAL_START]');
+      _subtotal = await _cartRepo
+          .getCartSubtotal(customerId)
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => throw TimeoutException(
+              '[CHECKOUT_SUBTOTAL_TIMEOUT] Loading subtotal timed out',
+            ),
+          );
+      debugPrint('[CHECKOUT_SUBTOTAL_DONE] subtotal=$_subtotal');
+
+      // ── Step 5: Select default/first address ───────────────────────
       _selectedAddress = _addresses.isNotEmpty
           ? (_addresses.firstWhere(
               (a) => a.isDefault,
               orElse: () => _addresses.first,
             ))
           : null;
+      debugPrint(
+        '[CHECKOUT_ADDRESS_SELECTED] ${_selectedAddress != null ? "id=${_selectedAddress!.id}" : "NULL (no address)"}',
+      );
+
+      // ── Step 6: Recalculate totals ─────────────────────────────────
       _recalculate();
       _errorMessage = null;
-    } catch (e) {
-      _errorMessage = 'Failed to load checkout data.';
+      debugPrint(
+        '[CHECKOUT_INIT_DONE] subtotal=$_subtotal deliveryFee=$_deliveryFeeAmount total=$_totalAmount',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('[CHECKOUT_INIT_ERROR] $error');
+      debugPrint('[CHECKOUT_INIT_STACK] $stackTrace');
+      _errorMessage = error
+          .toString()
+          .replaceFirst('BusinessException: ', '')
+          .replaceFirst('Exception: ', '');
+      // Reset data on failure so UI doesn't show stale state
+      _cartItems = [];
+      _addresses = [];
+      _selectedAddress = null;
+      _subtotal = 0;
+      _totalAmount = 0;
     } finally {
       _isLoading = false;
+      debugPrint(
+        '[CHECKOUT_INIT_FINALLY] isLoading=$_isLoading errorMessage=$_errorMessage',
+      );
       notifyListeners();
     }
   }
@@ -112,17 +190,39 @@ class CheckoutProvider extends ChangeNotifier {
   }
 
   Future<int?> placeOrder() async {
-    if (_customerId == null || _selectedAddress == null) return null;
+    if (_customerId == null || _selectedAddress == null) {
+      debugPrint(
+        '[CHECKOUT_PLACE_ORDER] Cannot place order: customerId=$_customerId selectedAddress=$_selectedAddress',
+      );
+      return null;
+    }
+    if (_isSubmitting) {
+      debugPrint(
+        '[CHECKOUT_PLACE_ORDER] Already submitting, ignoring duplicate',
+      );
+      return null;
+    }
+    debugPrint(
+      '[CHECKOUT_PLACE_ORDER_START] customerId=$_customerId addressId=${_selectedAddress!.id}',
+    );
     _isSubmitting = true;
     _errorMessage = null;
     notifyListeners();
     try {
-      final orderId = await _checkoutService.placeOrder(
-        customerId: _customerId!,
-        addressId: _selectedAddress!.id!,
-        promotionId: _selectedPromotion?.id,
-        paymentMethod: _paymentMethod,
-      );
+      final orderId = await _checkoutService
+          .placeOrder(
+            customerId: _customerId!,
+            addressId: _selectedAddress!.id!,
+            promotionId: _selectedPromotion?.id,
+            paymentMethod: _paymentMethod,
+          )
+          .timeout(
+            const Duration(seconds: 30),
+            onTimeout: () => throw TimeoutException(
+              '[CHECKOUT_PLACE_ORDER_TIMEOUT] Order placement timed out after 30s',
+            ),
+          );
+      debugPrint('[CHECKOUT_PLACE_ORDER_DONE] orderId=$orderId');
       _cartItems = [];
       _subtotal = 0;
       _discountAmount = 0;
@@ -131,8 +231,13 @@ class CheckoutProvider extends ChangeNotifier {
       _isSubmitting = false;
       notifyListeners();
       return orderId;
-    } catch (e) {
-      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+    } catch (error, stackTrace) {
+      debugPrint('[CHECKOUT_PLACE_ORDER_ERROR] $error');
+      debugPrint('[CHECKOUT_PLACE_ORDER_STACK] $stackTrace');
+      _errorMessage = error
+          .toString()
+          .replaceFirst('BusinessException: ', '')
+          .replaceFirst('Exception: ', '');
       _isSubmitting = false;
       notifyListeners();
       return null;

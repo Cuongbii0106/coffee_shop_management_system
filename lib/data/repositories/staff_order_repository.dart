@@ -1,10 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../core/database/app_database.dart';
 import '../models/order_item_detail_model.dart';
 import '../models/order_item_model.dart';
 import '../models/order_item_topping_model.dart';
 import '../models/order_model.dart';
-import '../models/order_status_history_model.dart';
 import '../models/payment_model.dart';
 
 class StaffOrderRepository {
@@ -19,7 +19,9 @@ class StaffOrderRepository {
     );
     final map = <String, int>{};
     for (final r in rows) {
-      map[r['order_status'] as String] = r['cnt'] as int;
+      final key = (r['order_status'] as String?) ?? 'unknown';
+      final count = (r['cnt'] as num?)?.toInt() ?? 0;
+      map[key] = count;
     }
     return map;
   }
@@ -66,15 +68,29 @@ class StaffOrderRepository {
   Future<List<Map<String, dynamic>>> getAllOrders({
     String? status,
     String? keyword,
-    int limit = 100,
+    int limit = 200,
   }) async {
     final db = await _db.db;
+    final normalized = status?.trim().toLowerCase();
     final conditions = <String>[];
     final args = <dynamic>[];
-    if (status != null && status != 'all') {
-      conditions.add('o.order_status = ?');
-      args.add(status);
+
+    debugPrint('[STAFF_ORDERS_QUERY] filter=$normalized keyword=$keyword');
+
+    if (normalized != null && normalized != 'all') {
+      if (normalized == 'pending') {
+        conditions.add('o.order_status IN (?, ?)');
+        args.addAll(['pending_confirmation', 'confirmed']);
+      } else if (normalized == 'preparing') {
+        conditions.add('o.order_status IN (?, ?)');
+        args.addAll(['preparing', 'ready']);
+      } else {
+        conditions.add('o.order_status = ?');
+        args.add(normalized);
+      }
     }
+    // 'all' or null → no status filter, return everything including bank-pending
+
     if (keyword != null && keyword.trim().isNotEmpty) {
       final k = '%${keyword.trim()}%';
       conditions.add(
@@ -83,7 +99,8 @@ class StaffOrderRepository {
       args.addAll([k, k, k]);
     }
     final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}';
-    return await db.rawQuery(
+
+    final rows = await db.rawQuery(
       '''
       SELECT o.*, c.full_name as customer_name, c.phone as customer_phone,
         e.full_name as employee_name
@@ -95,12 +112,15 @@ class StaffOrderRepository {
     ''',
       [...args, limit],
     );
+    debugPrint('[STAFF_ORDERS_QUERY_DONE] count=${rows.length}');
+    return rows;
   }
 
   // ── Detail ─────────────────────────────────────────────────────────────
 
   Future<Map<String, dynamic>?> getOrderForStaff(int orderId) async {
     final db = await _db.db;
+    debugPrint('[STAFF_DETAIL_LOAD_START] orderId=$orderId');
     final rows = await db.rawQuery(
       '''
       SELECT o.*, c.full_name as customer_name, c.phone as customer_phone,
@@ -112,7 +132,11 @@ class StaffOrderRepository {
     ''',
       [orderId],
     );
-    if (rows.isEmpty) return null;
+    if (rows.isEmpty) {
+      debugPrint('[STAFF_DETAIL_LOAD_DONE] found=false');
+      return null;
+    }
+    debugPrint('[STAFF_DETAIL_LOAD_DONE] found=true');
     return rows.first;
   }
 
@@ -155,7 +179,7 @@ class StaffOrderRepository {
     return PaymentModel.fromMap(rows.first);
   }
 
-  Future<List<OrderStatusHistoryModel>> getStatusHistory(int orderId) async {
+  Future<List<Map<String, dynamic>>> getStatusHistory(int orderId) async {
     final db = await _db.db;
     final rows = await db.query(
       'order_status_history',
@@ -163,7 +187,7 @@ class StaffOrderRepository {
       whereArgs: [orderId],
       orderBy: 'created_at ASC',
     );
-    return rows.map((r) => OrderStatusHistoryModel.fromMap(r)).toList();
+    return rows; // Return raw maps — UI accesses fields with []
   }
 
   // ── Transition ─────────────────────────────────────────────────────────
@@ -209,11 +233,17 @@ class StaffOrderRepository {
         limit: 1,
       );
       if (pRows.isEmpty) return false;
-      final pStatus = pRows.first['status'] as String;
-      final pMethod = pRows.first['method'] as String;
+      final pStatus = (pRows.first['status'] as String?) ?? '';
+      final pMethod = (pRows.first['method'] as String?) ?? '';
       if (pMethod != 'cash' && pStatus != 'paid') {
+        debugPrint(
+          '[STAFF_PROCESS_PAYMENT_CHECK] blocked: method=$pMethod status=$pStatus',
+        );
         return false;
       }
+      debugPrint(
+        '[STAFF_PROCESS_PAYMENT_CHECK] allowed: method=$pMethod status=$pStatus',
+      );
     }
 
     final now = DateTime.now().toUtc().toIso8601String();
@@ -255,7 +285,17 @@ class StaffOrderRepository {
         }
         break;
     }
-    await txn.update('orders', updates, where: 'id = ?', whereArgs: [orderId]);
+    final affected = await txn.update(
+      'orders',
+      updates,
+      where: 'id = ? AND order_status = ?',
+      whereArgs: [orderId, order.orderStatus],
+    );
+    debugPrint('[STAFF_PROCESS_ORDER_UPDATE_DONE] affected=$affected');
+    if (affected == 0) {
+      // Optimistic concurrency: status already changed by another actor
+      return false;
+    }
 
     // Insert history
     await txn.insert('order_status_history', {
@@ -265,6 +305,7 @@ class StaffOrderRepository {
       'employee_id': employeeId,
       'created_at': now,
     });
+    debugPrint('[STAFF_PROCESS_HISTORY_DONE]');
 
     return true;
   }

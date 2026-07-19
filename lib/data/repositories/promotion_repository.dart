@@ -17,8 +17,8 @@ class PromotionRepository {
     return rows.map((r) => PromotionModel.fromMap(r)).toList();
   }
 
-  Future<PromotionModel?> findById(int id) async {
-    final db = await _db.db;
+  Future<PromotionModel?> findById(int id, {DatabaseExecutor? executor}) async {
+    final db = executor ?? await _db.db;
     final rows = await db.query(
       'promotions',
       where: 'id = ?',

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../../core/storage/local_image_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/staff_menu_provider.dart';
 
@@ -16,7 +19,6 @@ class _StaffEditProductScreenState extends State<StaffEditProductScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
-  final _imgCtrl = TextEditingController();
   final _priceCtrl = TextEditingController();
   final _promoCtrl = TextEditingController();
   int? _catId;
@@ -25,6 +27,8 @@ class _StaffEditProductScreenState extends State<StaffEditProductScreen> {
   List<int> _toppingIds = [];
   int? _productId;
   bool _loaded = false;
+  String? _currentImagePath;
+  String? _newImagePath;
 
   @override
   void initState() {
@@ -41,7 +45,7 @@ class _StaffEditProductScreenState extends State<StaffEditProductScreen> {
           if (d == null) return;
           _nameCtrl.text = d['name'] as String? ?? '';
           _descCtrl.text = d['description'] as String? ?? '';
-          _imgCtrl.text = d['image_path'] as String? ?? '';
+          _currentImagePath = d['image_path'] as String?;
           _priceCtrl.text = ((d['base_price'] as int?) ?? 0).toString();
           _promoCtrl.text =
               ((d['promotional_price'] as int?)?.toString() ?? '');
@@ -60,7 +64,6 @@ class _StaffEditProductScreenState extends State<StaffEditProductScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _descCtrl.dispose();
-    _imgCtrl.dispose();
     _priceCtrl.dispose();
     _promoCtrl.dispose();
     super.dispose();
@@ -70,6 +73,13 @@ class _StaffEditProductScreenState extends State<StaffEditProductScreen> {
   void _removeSize(int i) => setState(() {
     if (_sizes.length > 1) _sizes.removeAt(i);
   });
+
+  Future<void> _pickImage(ImageSource source) async {
+    final path = await LocalImageStorage.pickAndSave(source);
+    if (path != null && mounted) {
+      setState(() => _newImagePath = path);
+    }
+  }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate() || _productId == null) return;
@@ -83,11 +93,13 @@ class _StaffEditProductScreenState extends State<StaffEditProductScreen> {
       return;
     }
     final p = context.read<StaffMenuProvider>();
+    // Use new image if picked, otherwise keep current
+    final img = _newImagePath ?? _currentImagePath;
     final ok = await p.updateProduct(
       productId: _productId!,
       name: _nameCtrl.text.trim(),
       desc: _descCtrl.text.trim(),
-      img: _imgCtrl.text.trim(),
+      img: img,
       catId: _catId!,
       base: base,
       promo: promo,
@@ -98,6 +110,7 @@ class _StaffEditProductScreenState extends State<StaffEditProductScreen> {
     );
     if (mounted) {
       if (ok) {
+        // Don't delete old image — order snapshots may reference it
         Navigator.pop(context, true);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -146,7 +159,95 @@ class _StaffEditProductScreenState extends State<StaffEditProductScreen> {
               const SizedBox(height: 12),
               _field('Description', _descCtrl, maxLines: 3),
               const SizedBox(height: 12),
-              _field('Image URL', _imgCtrl),
+              // ── Image picker ────────────────────────────────────────
+              const SizedBox(height: 4),
+              Text(
+                'Product Image',
+                style: AppTextStyles.labelMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => _pickImage(ImageSource.gallery),
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        color: AppColors.input,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.muted),
+                      ),
+                      child: (_newImagePath ?? _currentImagePath) != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(15),
+                              child: ProductImage(
+                                imagePath: _newImagePath ?? _currentImagePath,
+                                fit: BoxFit.contain,
+                              ),
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.add_a_photo,
+                                  size: 28,
+                                  color: AppColors.textMuted,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Gallery',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.textMuted,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  GestureDetector(
+                    onTap: () => _pickImage(ImageSource.camera),
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        color: AppColors.input,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.muted),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.camera_alt,
+                            size: 28,
+                            color: AppColors.textMuted,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Camera',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_newImagePath != null)
+                TextButton.icon(
+                  onPressed: () => setState(() => _newImagePath = null),
+                  icon: const Icon(Icons.close, size: 16),
+                  label: const Text('Revert to original'),
+                ),
+              // ── End image picker ────────────────────────────────────
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
                 value: _catId,

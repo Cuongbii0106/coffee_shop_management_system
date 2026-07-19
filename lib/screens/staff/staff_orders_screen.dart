@@ -150,12 +150,16 @@ class _StaffOrdersScreenState extends State<StaffOrdersScreen> {
                       itemBuilder: (_, i) {
                         final o = p.orders[i];
                         final sc = _sc(o['order_status'] as String? ?? '');
+                        final orderId = (o['id'] as num?)?.toInt();
                         return GestureDetector(
-                          onTap: () => Navigator.pushNamed(
-                            context,
-                            '/staff/order-detail',
-                            arguments: o['id'] as int,
-                          ),
+                          onTap: () {
+                            if (orderId == null) return;
+                            Navigator.pushNamed(
+                              context,
+                              '/staff/order-detail',
+                              arguments: orderId,
+                            );
+                          },
                           child: Container(
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(14),

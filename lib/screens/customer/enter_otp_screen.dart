@@ -14,11 +14,9 @@ class EnterOtpScreen extends StatefulWidget {
 }
 
 class _EnterOtpScreenState extends State<EnterOtpScreen> {
-  final List<TextEditingController> _otpControllers = List.generate(
-    6,
-    (_) => TextEditingController(),
-  );
-  final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+  // Single controller — backspace + paste work naturally
+  final TextEditingController _otpController = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
   final AuthRepository _repo = AuthRepository();
 
   static const int _totalSeconds = 300; // 5 minutes
@@ -26,6 +24,8 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
   Timer? _timer;
   bool _isExpired = false;
   bool _isLoading = false;
+  bool _isResending = false;
+  bool _otpDialogShown = false;
   String? _errorMessage;
   String _maskedContact = '';
   int? _customerId;
@@ -35,17 +35,51 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
     super.initState();
     _startTimer();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final args = ModalRoute.of(context)?.settings.arguments;
+      debugPrint('[OTP_SCREEN_ARGS] type=${args.runtimeType}');
       if (args is Map) {
         final destination = args['destination'] as String? ?? '';
+        final rawOtp = args['rawOtp'] as String?;
+        final cid = args['customerId'] as int?;
+        debugPrint(
+          '[OTP_SCREEN_ARGS] customerId=$cid challengeId=${args['challengeId']}',
+        );
         setState(() {
-          _customerId = args['customerId'] as int?;
+          _customerId = cid;
           _maskedContact = _maskContact(destination);
         });
+        // Show demo OTP here — AFTER navigation to this screen, only once
+        if (kDebugMode && rawOtp != null && !_otpDialogShown) {
+          _otpDialogShown = true;
+          _showDemoOtp(rawOtp);
+        }
       } else {
+        debugPrint('[OTP_SCREEN_ARGS] Invalid args type');
         setState(() => _maskedContact = 'sa***@email.com');
       }
     });
+  }
+
+  void _showDemoOtp(String rawOtp) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('🔧 Demo OTP'),
+        content: Text(
+          'OTP code: $rawOtp\n\nThis dialog only appears in debug mode.\nIn production, the OTP would be sent via email/SMS.',
+          style: AppTextStyles.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   String _maskContact(String contact) {
@@ -87,12 +121,8 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    for (final c in _otpControllers) {
-      c.dispose();
-    }
-    for (final f in _focusNodes) {
-      f.dispose();
-    }
+    _otpController.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -104,19 +134,15 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
     }
   }
 
-  void _onOtpChanged(String value, int index) {
-    if (value.isNotEmpty && index < 5) {
-      _focusNodes[index + 1].requestFocus();
-    }
-    if (_errorMessage != null) {
-      setState(() => _errorMessage = null);
-    }
-  }
-
   Future<void> _onVerifyOtp() async {
-    final rawOtp = _otpControllers.map((c) => c.text).join();
+    final rawOtp = _otpController.text.trim();
+
+    if (rawOtp.isEmpty) {
+      setState(() => _errorMessage = 'Enter the verification code.');
+      return;
+    }
     if (rawOtp.length < 6) {
-      setState(() => _errorMessage = 'Please enter the complete 6-digit code.');
+      setState(() => _errorMessage = 'Enter all 6 digits.');
       return;
     }
     if (_isExpired) {
@@ -131,6 +157,7 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
       );
       return;
     }
+    if (_isLoading) return; // double-tap guard
 
     setState(() {
       _isLoading = true;
@@ -138,6 +165,8 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
     });
 
     try {
+      debugPrint('[OTP_VERIFY_START] length=${rawOtp.length}');
+
       final otp = await _repo.findLatestOtp(
         customerId: _customerId!,
         purpose: 'reset_password',
@@ -153,24 +182,38 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
         return;
       }
 
-      final isValid = await _repo.verifyOtp(otp: otp, rawOtp: rawOtp);
+      final result = await _repo.verifyOtp(otp: otp, rawOtp: rawOtp);
 
       if (!mounted) return;
 
-      if (isValid) {
+      debugPrint(
+        '[OTP_VERIFY_RESULT] success=${result != null} resetTokenPresent=${result != null}',
+      );
+
+      if (result != null) {
         setState(() => _isLoading = false);
+        _otpController.clear();
+        debugPrint(
+          '[OTP_NAVIGATE_RESET] customerId=$_customerId otpId=${result.otpId} tokenPresent=true',
+        );
         Navigator.pushReplacementNamed(
           context,
           '/reset-password',
-          arguments: _customerId,
+          arguments: {
+            'customerId': _customerId!,
+            'otpId': result.otpId,
+            'resetToken': result.resetToken,
+          },
         );
       } else {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Invalid or expired verification code.';
+          _errorMessage = 'Invalid verification code.';
         });
       }
-    } catch (e) {
+    } catch (error, stackTrace) {
+      debugPrint('[OTP_VERIFY_ERROR] $error');
+      debugPrint('[OTP_VERIFY_STACK] $stackTrace');
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -181,15 +224,12 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
   }
 
   Future<void> _onResendCode() async {
-    if (_customerId == null) return;
+    if (_customerId == null || _isResending) return;
 
-    setState(() => _errorMessage = null);
-
-    for (final c in _otpControllers) {
-      c.clear();
-    }
-    _focusNodes[0].requestFocus();
-    _startTimer();
+    setState(() {
+      _isResending = true;
+      _errorMessage = null;
+    });
 
     try {
       final customer = await _repo.findById(_customerId!);
@@ -200,31 +240,25 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
           purpose: 'reset_password',
         );
 
-        if (kDebugMode && mounted) {
-          showDialog(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              backgroundColor: AppColors.card,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              title: const Text('🔧 Demo OTP'),
-              content: Text(
-                'OTP code: $rawOtp\n\nThis dialog only appears in debug mode.',
-                style: AppTextStyles.bodyMedium,
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('OK'),
-                ),
-              ],
-            ),
-          );
+        if (!mounted) return;
+
+        // Clear + restart
+        _otpController.clear();
+        _focusNode.requestFocus();
+        _startTimer();
+
+        // Show new demo OTP in debug mode
+        if (kDebugMode) {
+          _showDemoOtp(rawOtp);
         }
       }
-    } catch (_) {
-      // Silently fail — the timer will show the OTP is still valid
+    } catch (error, stackTrace) {
+      debugPrint('[OTP_RESEND_ERROR] $error');
+      debugPrint('[OTP_RESEND_STACK] $stackTrace');
+    } finally {
+      if (mounted) {
+        setState(() => _isResending = false);
+      }
     }
 
     if (mounted) {
@@ -259,7 +293,7 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
               const SizedBox(height: 12),
               _buildInstruction(),
               const SizedBox(height: 32),
-              _buildOtpBoxes(),
+              _buildOtpInput(),
               if (_errorMessage != null) _buildError(),
               const SizedBox(height: 12),
               _buildTimer(),
@@ -321,46 +355,98 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
     );
   }
 
-  Widget _buildOtpBoxes() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: List.generate(6, (index) {
-        return SizedBox(
-          width: 48,
-          height: 60,
-          child: TextField(
-            controller: _otpControllers[index],
-            focusNode: _focusNodes[index],
-            textAlign: TextAlign.center,
-            keyboardType: TextInputType.number,
-            maxLength: 1,
-            style: AppTextStyles.sectionTitle.copyWith(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onChanged: (value) => _onOtpChanged(value, index),
-            decoration: InputDecoration(
-              counterText: '',
-              filled: true,
-              fillColor: _errorMessage != null
-                  ? AppColors.destructive.withValues(alpha: 0.05)
-                  : AppColors.input,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: AppColors.primary,
-                  width: 1.5,
-                ),
-              ),
+  /// Single TextField controlled by one TextEditingController.
+  /// Six visual boxes rendered from the controller text.
+  Widget _buildOtpInput() {
+    final digits = _otpController.text.padRight(6).split('').take(6).toList();
+    final hasError = _errorMessage != null;
+
+    return Column(
+      children: [
+        // Hidden real TextField for keyboard input
+        SizedBox(
+          height: 0,
+          child: Opacity(
+            opacity: 0,
+            child: TextFormField(
+              controller: _otpController,
+              focusNode: _focusNode,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              maxLength: 6,
+              autofocus: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              onChanged: (value) {
+                setState(() {
+                  if (_errorMessage != null) _errorMessage = null;
+                });
+                if (value.length == 6) {
+                  _focusNode.unfocus();
+                }
+              },
+              buildCounter:
+                  (
+                    _, {
+                    required int currentLength,
+                    required bool isFocused,
+                    required int? maxLength,
+                  }) => const SizedBox.shrink(),
             ),
           ),
-        );
-      }),
+        ),
+
+        // Visible OTP boxes
+        GestureDetector(
+          onTap: () => _focusNode.requestFocus(),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: List.generate(6, (index) {
+              final isFocused =
+                  _focusNode.hasFocus && index == _otpController.text.length;
+              final isFilled = index < _otpController.text.length;
+
+              return Container(
+                width: 48,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: hasError
+                      ? AppColors.destructive.withValues(alpha: 0.05)
+                      : AppColors.input,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isFocused
+                        ? AppColors.primary
+                        : hasError
+                        ? AppColors.destructive
+                        : Colors.transparent,
+                    width: isFocused
+                        ? 2
+                        : hasError
+                        ? 1.5
+                        : 0,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  isFilled ? digits[index] : (isFocused ? '|' : ''),
+                  style: TextStyle(
+                    color: isFocused
+                        ? AppColors.primary
+                        : const Color(0xFF3B2418),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      ],
     );
   }
 
@@ -459,18 +545,24 @@ class _EnterOtpScreenState extends State<EnterOtpScreen> {
   Widget _buildResendCode() {
     return Center(
       child: GestureDetector(
-        onTap: _onResendCode,
-        child: RichText(
-          text: TextSpan(
-            text: 'Didn\'t receive the code? ',
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.textMuted,
-            ),
-            children: [
-              TextSpan(text: 'Resend code', style: AppTextStyles.link),
-            ],
-          ),
-        ),
+        onTap: _isResending ? null : _onResendCode,
+        child: _isResending
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              )
+            : RichText(
+                text: TextSpan(
+                  text: 'Didn\'t receive the code? ',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                  children: [
+                    TextSpan(text: 'Resend code', style: AppTextStyles.link),
+                  ],
+                ),
+              ),
       ),
     );
   }

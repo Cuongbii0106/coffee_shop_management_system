@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/product_model.dart';
 import '../../data/repositories/product_repository.dart';
@@ -35,12 +36,15 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   }
 
   void _initNotifications() {
-    final auth = Provider.of<AuthProvider>(context, listen: false);
-    if (auth.isLoggedIn && auth.isCustomer) {
-      final np = context.read<NotificationProvider>();
-      if (np.unreadCount == 0) {
-        np.refreshUnreadCount();
+    try {
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      if (auth.isLoggedIn && auth.isCustomer && auth.currentUser != null) {
+        context.read<NotificationProvider>().initForCustomer(
+          auth.currentUser!.id,
+        );
       }
+    } catch (_) {
+      // Silently ignore — notification badge is non-critical
     }
   }
 
@@ -51,16 +55,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     });
     try {
       final categories = await _productRepo.getVisibleCategories();
-      // Products when "All" selected = featured, fallback to first few
-      var products = await _productRepo.getFeaturedProducts();
-      if (products.isEmpty) {
-        // Fallback: get products from first category
-        if (categories.isNotEmpty) {
-          products = await _productRepo.getProductsByCategory(
-            categories.first.id!,
-          );
-        }
-      }
+      debugPrint('[CUSTOMER_HOME_FILTER] categoryId=null loading all visible');
+      var products = await _productRepo.getAllVisibleProducts();
+      debugPrint('[CUSTOMER_HOME_RESULT] count=${products.length}');
       if (mounted) {
         setState(() {
           _categories = categories;
@@ -87,13 +84,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     try {
       List<ProductModel> products;
       if (categoryId == null) {
-        products = await _productRepo.getFeaturedProducts();
-        if (products.isEmpty && _categories.isNotEmpty) {
-          products = await _productRepo.getProductsByCategory(
-            _categories.first.id!,
-          );
-        }
+        debugPrint('[CUSTOMER_CATEGORY_SELECT] categoryId=null (All)');
+        products = await _productRepo.getAllVisibleProducts();
       } else {
+        debugPrint('[CUSTOMER_CATEGORY_SELECT] categoryId=$categoryId');
         products = await _productRepo.getProductsByCategory(categoryId);
       }
       if (mounted) {
@@ -117,7 +111,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     if (index == 0) {
       setState(() => _selectedNavIndex = index);
     } else if (index == 1) {
-      Navigator.pushNamed(context, '/product-search');
+      Navigator.pushNamed(context, '/menu');
     } else if (index == 2) {
       Navigator.pushNamed(context, '/cart');
     } else if (index == 3) {
@@ -192,9 +186,12 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                           : _categories
                                 .firstWhere((c) => c.id == _selectedCategoryId)
                                 .name,
-                      onSeeAll: () {
-                        Navigator.pushNamed(context, '/product-search');
-                      },
+                      onSeeAll: _selectedCategoryId != null
+                          ? () =>
+                                _onCategorySelected(
+                                  null,
+                                ) // show All instead of navigating
+                          : null,
                     ),
                     const SizedBox(height: 16),
                     if (_isLoading)
@@ -353,48 +350,48 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   // ── Search Bar ──────────────────────────────────────────────────────
 
   Widget _buildSearchBar() {
-    return Container(
-      height: 64,
-      decoration: BoxDecoration(
-        color: AppColors.input,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 20),
-          const Icon(Icons.search, color: AppColors.textMuted, size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              style: AppTextStyles.input,
-              readOnly: true,
+    return GestureDetector(
+      onTap: () {
+        debugPrint('[HOME_SEARCH_TAP]');
+        debugPrint('[HOME_SEARCH_NAVIGATE] route=/product-search');
+        Navigator.pushNamed(context, '/product-search');
+      },
+      child: Container(
+        height: 64,
+        decoration: BoxDecoration(
+          color: AppColors.input,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(width: 20),
+            const Icon(Icons.search, color: AppColors.textMuted, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Search your favorite drink...',
+                style: AppTextStyles.inputHint,
+              ),
+            ),
+            GestureDetector(
               onTap: () {
-                Navigator.pushNamed(context, '/product-search');
+                debugPrint('[HOME_TUNE_TAP]');
+                Navigator.pushNamed(context, '/menu');
               },
-              decoration: InputDecoration(
-                hintText: 'Search your favorite drink...',
-                hintStyle: AppTextStyles.inputHint,
-                border: InputBorder.none,
+              child: Container(
+                width: 48,
+                height: 48,
+                margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.tune, color: AppColors.white, size: 22),
               ),
             ),
-          ),
-          GestureDetector(
-            onTap: () {
-              Navigator.pushNamed(context, '/product-search');
-            },
-            child: Container(
-              width: 48,
-              height: 48,
-              margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(Icons.tune, color: AppColors.white, size: 22),
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
+            const SizedBox(width: 4),
+          ],
+        ),
       ),
     );
   }
@@ -462,21 +459,22 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
   // ── Section Title ───────────────────────────────────────────────────
 
-  Widget _buildSectionTitle(String title, {required VoidCallback onSeeAll}) {
+  Widget _buildSectionTitle(String title, {VoidCallback? onSeeAll}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(title, style: AppTextStyles.sectionTitle),
-        GestureDetector(
-          onTap: onSeeAll,
-          child: Text(
-            'See All →',
-            style: AppTextStyles.labelMedium.copyWith(
-              color: AppColors.accent,
-              fontWeight: FontWeight.w600,
+        if (onSeeAll != null)
+          GestureDetector(
+            onTap: onSeeAll,
+            child: Text(
+              'See All →',
+              style: AppTextStyles.labelMedium.copyWith(
+                color: AppColors.accent,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -491,7 +489,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: 0.72,
+        childAspectRatio: 0.65,
       ),
       itemCount: _displayProducts.length,
       itemBuilder: (context, index) =>
@@ -529,69 +527,58 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(20),
                   ),
-                  child: Image.network(
-                    product.imagePath ?? '',
-                    height: 130,
+                  child: ProductImage(
+                    imagePath: product.imagePath,
+                    height: 110,
                     width: double.infinity,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        height: 130,
-                        width: double.infinity,
-                        color: AppColors.muted,
-                        child: const Icon(
-                          Icons.coffee,
-                          size: 48,
-                          color: AppColors.textMuted,
-                        ),
-                      );
-                    },
                   ),
                 ),
                 if (product.isBestSeller)
-                  Positioned(
-                    top: 10,
-                    left: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                  if (product.isBestSeller)
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.accent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Best Seller',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Best Seller',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w600,
+                    )
+                  else if (product.isFeatured)
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.accent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Featured',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
-                  )
-                else if (product.isFeatured)
-                  Positioned(
-                    top: 10,
-                    left: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Featured',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
                 if (product.isOutOfStock)
                   Positioned(
                     top: 10,
@@ -657,9 +644,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: GestureDetector(
-                        onTap: () {
-                          // Add to cart handled by CartProvider
-                        },
+                        onTap: () => _onProductTap(product),
                         child: Container(
                           width: 32,
                           height: 32,
@@ -688,7 +673,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
   Widget _buildOfferBanner() {
     return Container(
-      height: 140,
+      constraints: const BoxConstraints(minHeight: 140),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFF7B4F3A), Color(0xFF5C3D2E)],

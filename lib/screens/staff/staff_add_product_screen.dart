@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../../core/storage/local_image_storage.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/staff_menu_provider.dart';
 
@@ -16,7 +19,6 @@ class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
-  final _imgCtrl = TextEditingController();
   final _priceCtrl = TextEditingController();
   final _promoCtrl = TextEditingController();
   int? _selectedCatId;
@@ -25,6 +27,7 @@ class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
     {'name': 'M', 'price': '0'},
   ];
   List<int> _selectedToppingIds = [];
+  String? _selectedImagePath;
 
   @override
   void initState() {
@@ -39,7 +42,6 @@ class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _descCtrl.dispose();
-    _imgCtrl.dispose();
     _priceCtrl.dispose();
     _promoCtrl.dispose();
     super.dispose();
@@ -49,6 +51,13 @@ class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
   void _removeSize(int i) => setState(() {
     if (_sizes.length > 1) _sizes.removeAt(i);
   });
+
+  Future<void> _pickImage(ImageSource source) async {
+    final path = await LocalImageStorage.pickAndSave(source);
+    if (path != null && mounted) {
+      setState(() => _selectedImagePath = path);
+    }
+  }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
@@ -66,7 +75,7 @@ class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
     final id = await p.createProduct(
       name: _nameCtrl.text.trim(),
       desc: _descCtrl.text.trim(),
-      img: _imgCtrl.text.trim(),
+      img: _selectedImagePath,
       catId: _selectedCatId!,
       base: base,
       promo: promo,
@@ -113,7 +122,59 @@ class _StaffAddProductScreenState extends State<StaffAddProductScreen> {
               const SizedBox(height: 12),
               _field('Description (optional)', _descCtrl, maxLines: 3),
               const SizedBox(height: 12),
-              _field('Image URL (optional)', _imgCtrl),
+              // ── Image picker ────────────────────────────────────────
+              const SizedBox(height: 4),
+              Text(
+                'Product Image',
+                style: AppTextStyles.labelMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: () => _pickImage(ImageSource.gallery),
+                child: Container(
+                  width: double.infinity,
+                  height: 160,
+                  decoration: BoxDecoration(
+                    color: AppColors.input,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.muted),
+                  ),
+                  child: _selectedImagePath != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(15),
+                          child: ProductImage(
+                            imagePath: _selectedImagePath,
+                            fit: BoxFit.contain,
+                          ),
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.add_a_photo,
+                              size: 36,
+                              color: AppColors.textMuted,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Tap to pick from Gallery',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+              if (_selectedImagePath != null)
+                TextButton.icon(
+                  onPressed: () => setState(() => _selectedImagePath = null),
+                  icon: const Icon(Icons.close, size: 16),
+                  label: const Text('Remove'),
+                ),
+              // ── End image picker ────────────────────────────────────
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
                 value: _selectedCatId,

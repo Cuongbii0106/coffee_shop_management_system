@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/session/session_manager.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/product_image.dart';
 import '../../data/models/order_item_model.dart';
 import '../../data/repositories/order_repository.dart';
 import '../../providers/review_provider.dart';
@@ -308,21 +309,12 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: Image.network(
-              _item!.productImagePath ?? '',
+            child: ProductImage(
+              imagePath: _item!.productImagePath,
               width: 72,
               height: 72,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                width: 72,
-                height: 72,
-                color: AppColors.muted,
-                child: const Icon(
-                  Icons.coffee,
-                  color: AppColors.textMuted,
-                  size: 32,
-                ),
-              ),
+              borderRadius: BorderRadius.circular(14),
             ),
           ),
           const SizedBox(width: 16),

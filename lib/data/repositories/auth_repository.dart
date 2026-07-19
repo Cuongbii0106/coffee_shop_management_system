@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../core/database/app_database.dart';
 import '../../core/security/password_hasher.dart';
@@ -219,6 +220,19 @@ class AuthRepository {
     return rawOtp;
   }
 
+  /// Find an OTP record by its primary key.
+  Future<OtpModel?> findOtpById(int otpId) async {
+    final db = await _db.db;
+    final rows = await db.query(
+      'otp_requests',
+      where: 'id = ?',
+      whereArgs: [otpId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return OtpModel.fromMap(rows.first);
+  }
+
   /// Find the latest unverified OTP for a customer and purpose.
   Future<OtpModel?> findLatestOtp({
     required int customerId,
@@ -236,8 +250,16 @@ class AuthRepository {
     return OtpModel.fromMap(rows.first);
   }
 
-  /// Verify an OTP code. Returns true if valid.
-  Future<bool> verifyOtp({
+  /// Compute a one-time reset token from the verified OTP record.
+  /// Uses the exact verified_at string stored in DB — never generates a new one.
+  String _computeResetToken(int customerId, int otpId, String verifiedAt) {
+    final payload = '$customerId|$otpId|$verifiedAt|brewmate-reset';
+    return sha256.convert(utf8.encode(payload)).toString();
+  }
+
+  /// Verify an OTP code. Returns a reset token + otpId if valid, null otherwise.
+  /// The reset token is proof that OTP verification completed server-side.
+  Future<OtpVerificationResult?> verifyOtp({
     required OtpModel otp,
     required String rawOtp,
   }) async {
@@ -245,32 +267,99 @@ class AuthRepository {
     final now = DateTime.now().toUtc();
 
     // Check expired
-    if (otp.isExpired) return false;
+    if (otp.isExpired) return null;
 
-    // Check already verified
-    if (otp.isVerified) return false;
+    // Check already verified — idempotent, return same token
+    if (otp.isVerified && otp.id != null) {
+      final token = _computeResetToken(
+        otp.customerId,
+        otp.id!,
+        otp.verifiedAt!,
+      );
+      return OtpVerificationResult(otpId: otp.id!, resetToken: token);
+    }
 
     // Check hash
     if (_hashOtp(rawOtp) != otp.otpHash) {
-      // Increment attempts
       await db.update(
         'otp_requests',
         {'attempts': otp.attempts + 1},
         where: 'id = ?',
         whereArgs: [otp.id],
       );
-      return false;
+      return null;
     }
 
-    // Mark as verified
+    // Mark as verified — use ONE timestamp for both DB and token
+    final verifiedAt = now.toIso8601String();
     await db.update(
       'otp_requests',
-      {'verified_at': now.toIso8601String(), 'attempts': otp.attempts + 1},
+      {'verified_at': verifiedAt, 'attempts': otp.attempts + 1},
       where: 'id = ?',
       whereArgs: [otp.id],
     );
 
-    return true;
+    if (otp.id == null) return null;
+
+    final token = _computeResetToken(otp.customerId, otp.id!, verifiedAt);
+    debugPrint(
+      '[OTP_TOKEN_CREATE] customerId=${otp.customerId} otpId=${otp.id}',
+    );
+    return OtpVerificationResult(otpId: otp.id!, resetToken: token);
+  }
+
+  /// Validate a reset token against the EXACT OTP record by primary key.
+  /// Returns the customerId if valid, null otherwise.
+  Future<int?> validateResetToken({
+    required int customerId,
+    required int otpId,
+    required String resetToken,
+  }) async {
+    final otp = await findOtpById(otpId);
+    debugPrint(
+      '[RESET_TOKEN_RECORD] found=${otp != null} verifiedAt=${otp?.verifiedAt} expired=${otp?.isExpired}',
+    );
+
+    if (otp == null) return null;
+    if (otp.customerId != customerId) {
+      debugPrint('[RESET_ACCESS_DENIED] reason=customer_mismatch');
+      return null;
+    }
+    if (!otp.isVerified) {
+      debugPrint('[RESET_ACCESS_DENIED] reason=not_verified');
+      return null;
+    }
+    if (otp.isExpired) {
+      debugPrint('[RESET_ACCESS_DENIED] reason=expired');
+      return null;
+    }
+    if (otp.verifiedAt == 'expired') {
+      debugPrint('[RESET_ACCESS_DENIED] reason=already_used');
+      return null;
+    }
+
+    final expectedToken = _computeResetToken(
+      otp.customerId,
+      otp.id!,
+      otp.verifiedAt!,
+    );
+    final matched = expectedToken == resetToken;
+    debugPrint('[RESET_TOKEN_COMPARE] matched=$matched');
+
+    if (!matched) return null;
+    return customerId;
+  }
+
+  /// Invalidate (expire) all OTPs for a customer + purpose.
+  /// Prevents token reuse after password reset.
+  Future<void> invalidateAllOtps(int customerId, String purpose) async {
+    final db = await _db.db;
+    await db.update(
+      'otp_requests',
+      {'verified_at': 'expired'},
+      where: 'customer_id = ? AND purpose = ? AND verified_at IS NOT NULL',
+      whereArgs: [customerId, purpose],
+    );
   }
 
   // ── Reset password ─────────────────────────────────────────────────────
@@ -300,4 +389,11 @@ class AuthRepository {
   }) async {
     return resetPassword(customerId: customerId, newPassword: newPassword);
   }
+}
+
+/// Internal result from OTP verification.
+class OtpVerificationResult {
+  final int otpId;
+  final String resetToken;
+  const OtpVerificationResult({required this.otpId, required this.resetToken});
 }

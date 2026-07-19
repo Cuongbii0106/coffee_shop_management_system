@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../core/database/app_database.dart';
 import '../models/order_detail_model.dart';
@@ -13,8 +14,12 @@ class OrderRepository {
 
   // ── Order ──────────────────────────────────────────────────────────────
 
-  Future<OrderModel?> getById(int orderId, int customerId) async {
-    final db = await _db.db;
+  Future<OrderModel?> getById(
+    int orderId,
+    int customerId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await _db.db;
     final rows = await db.query(
       'orders',
       where: 'id = ? AND customer_id = ?',
@@ -97,27 +102,35 @@ class OrderRepository {
     String? status,
   }) async {
     final db = await _db.db;
+    final normalizedStatus = status?.trim().toLowerCase();
     String where = 'customer_id = ?';
     final args = <dynamic>[customerId];
-    if (status != null) {
-      // Map UI filter to DB status(es)
-      if (status == 'pending') {
+
+    debugPrint(
+      '[ORDER_HISTORY_QUERY] customerId=$customerId filter=$normalizedStatus',
+    );
+
+    if (normalizedStatus != null && normalizedStatus != 'all') {
+      if (normalizedStatus == 'pending') {
         where += ' AND order_status IN (?, ?)';
         args.addAll(['pending_confirmation', 'confirmed']);
-      } else if (status == 'preparing') {
+      } else if (normalizedStatus == 'preparing') {
         where += ' AND order_status IN (?, ?)';
         args.addAll(['preparing', 'ready']);
       } else {
         where += ' AND order_status = ?';
-        args.add(status);
+        args.add(normalizedStatus);
       }
     }
+    // 'all' or null → no status filter, return everything
+
     final rows = await db.query(
       'orders',
       where: where,
       whereArgs: args,
       orderBy: 'created_at DESC',
     );
+    debugPrint('[ORDER_HISTORY_RESULT] count=${rows.length}');
     return rows.map((r) => OrderModel.fromMap(r)).toList();
   }
 
